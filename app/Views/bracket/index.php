@@ -33,7 +33,8 @@ $gamesByRound = \App\Services\BracketService::GAMES_BY_ROUND;
                                     <?php for ($slot = 1; $slot <= 2; $slot++): ?>
                                         <?php
                                         $slotId = $regionNumber . '-' . $round . '-' . $game . '-' . $slot;
-                                        $team = $teams[$definition[$slotId]['team_id']] ?? null;
+                                        $teamId = $definition[$slotId]['team_id'];
+                                        $team = $teamId === null ? null : ($teams[$teamId] ?? null);
                                         ?>
                                         <button type="button" class="team-choice" data-slot="<?= e($slotId) ?>" data-team-id="<?= $team ? (int) $team['id'] : '' ?>" <?= $team ? '' : 'disabled' ?>>
                                             <span class="seed"><?= $team ? (int) $team['seed'] : '' ?></span><span class="team-name"><?= $team ? e($team['team_name']) : 'Winner advances here' ?></span>

@@ -42,7 +42,9 @@
       const details = teams[teamId];
       button.dataset.teamId = details ? String(teamId) : "";
       button.disabled = !details;
-      button.classList.toggle("is-selected", picks[slot] === teamId && !!details);
+      const selected = !!details && picks[slot] === teamId;
+      button.ariaPressed = String(selected);
+      button.classList.toggle("is-selected", selected);
       const seed = button.querySelector(".seed");
 
       if (seed) {
@@ -76,6 +78,7 @@
   }
 
   for (const button of buttons) {
+    button.ariaPressed = "false";
     bindButton(button);
   }
 
