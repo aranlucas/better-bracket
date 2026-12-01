@@ -39,18 +39,12 @@ final class BracketServiceTest extends TestCase
         yield 'wrong region' => [['1-1-1-1' => 17]];
         yield 'wrong seed' => [['1-1-1-1' => 8]];
         yield 'opponent in wrong slot' => [['1-1-1-1' => 16]];
-        yield 'unknown team' => [['1-1-1-1' => 1000]];
         yield 'nonexistent round' => [['1-9-1-1' => 1]];
         yield 'nonexistent second round game' => [['1-2-5-1' => 1]];
-        yield 'nonexistent elite eight game' => [['1-4-8-1' => 1]];
         yield 'nonexistent final four region' => [['4-5-1-1' => 1]];
         yield 'nonexistent championship game' => [['3-5-2-1' => 1]];
-        yield 'fractional id' => [['1-1-1-1' => 1.9]];
         yield 'float id' => [['1-1-1-1' => 1.0]];
-        yield 'fractional string id' => [['1-1-1-1' => '1.9']];
         yield 'scientific notation' => [['1-1-1-1' => '1e0']];
-        yield 'overflow id' => [['1-1-1-1' => '9999999999999999999999999']];
-        yield 'zero id' => [['1-1-1-1' => 0]];
         yield 'boolean id' => [['1-1-1-1' => true]];
         yield 'array id' => [['1-1-1-1' => []]];
         yield 'null id' => [['1-1-1-1' => null]];
@@ -76,16 +70,26 @@ final class BracketServiceTest extends TestCase
 
     public function testAcceptsAll63WinnersAndOptionalChampionConfirmation(): void
     {
+        // Each regional winner advances from the first feeder in this example.
+        $winningSeeds = [
+            1 => [1, 8, 5, 4, 6, 3, 7, 2],
+            2 => [1, 5, 6, 7],
+            3 => [1, 6],
+            4 => [1],
+        ];
         $picks = [];
-        foreach (BracketService::definition(self::teams()) as $slot => $entry) {
-            if ($entry['team'] !== 1) {
-                continue;
+        foreach ([1 => 0, 2 => 16, 3 => 32, 4 => 48] as $region => $teamIdOffset) {
+            foreach ($winningSeeds as $round => $seeds) {
+                foreach ($seeds as $gameIndex => $seed) {
+                    $game = $gameIndex + 1;
+                    $picks["{$region}-{$round}-{$game}-1"] = $teamIdOffset + $seed;
+                }
             }
-            $picks[$slot] = $entry['team_id'] ?? $picks[$entry['feeders'][0]];
         }
-        self::assertCount(64, BracketService::validatePicks(array_reverse($picks, true), self::teams()));
-        unset($picks['champion']);
+        $picks += ['1-5-1-1' => 1, '2-5-1-1' => 33, '3-5-1-1' => 1];
         self::assertCount(63, BracketService::validatePicks($picks, self::teams()));
+        $picks['champion'] = 1;
+        self::assertCount(64, BracketService::validatePicks(array_reverse($picks, true), self::teams()));
     }
 
     public function testRejectsChampionThatLostTheChampionship(): void

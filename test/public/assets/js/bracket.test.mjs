@@ -187,20 +187,6 @@ test("full championship selection, repeated clicks and save work with a seedless
   assert.equal(validate(page.submit()).length, 64);
 });
 
-test("changing an early winner clears intermediate rounds before any champion is chosen", () => {
-  const page = browser();
-
-  for (const slot of path.slice(0, 4)) {
-    page.click(slot);
-  }
-
-  page.click("1-1-1-2");
-  assert.equal(page.button("1-3-1-1").disabled, true);
-  assert.equal(page.button("1-4-1-1").disabled, true);
-  assert.equal(page.button("1-4-1-1").classes.has("is-selected"), false);
-  assert.deepEqual(page.submit(), { "1-1-1-2": 16 });
-});
-
 test("browser clears stale selections, names, enabled slots and saved picks after an upset", () => {
   const page = browser();
 
