@@ -19,6 +19,16 @@ if (($argv[1] ?? '') === 'validate') {
     echo json_encode(BracketService::validatePicks($picks, $catalogue), JSON_THROW_ON_ERROR);
     exit;
 }
+if (($argv[1] ?? '') === 'alternate-layout') {
+    $rename = static fn (string $id): string => $id === '1-1-1-1' ? 'south-opening-top-seed' : $id;
+    $alternate = [];
+    foreach ($definition as $id => $slot) {
+        $slot['feeders'] = array_map($rename, $slot['feeders']);
+        $alternate[$rename($id)] = $slot;
+    }
+    $definition = $alternate;
+    $definition['champion']['feeders'] = array_reverse($definition['champion']['feeders']);
+}
 $teams = array_column($catalogue, null, 'id');
 $groups = [['id' => 1, 'name' => 'Synthetic test group']];
 function view(string $name, array $data): string { return ''; }

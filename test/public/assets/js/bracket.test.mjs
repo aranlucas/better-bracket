@@ -45,6 +45,46 @@ test("rendered slots exactly match the server tournament definition", () => {
   assert.deepEqual(slots.toSorted(), Object.keys(definition).toSorted());
 });
 
+test("regional controls and final matchups follow the supplied bracket graph", () => {
+  const alternate = execFileSync(process.env.PHP_BINARY || "php", [fixture, "alternate-layout"], {
+    encoding: "utf8",
+  });
+
+  const slots = [...alternate.matchAll(/data-slot="([^"]+)"/g)].map((match) => match[1]);
+  assert.equal(slots[0], "south-opening-top-seed");
+  assert.equal(slots.includes("1-1-1-1"), false);
+
+  const finals = alternate.match(/<div class="finals-grid">(.*?)<\/section>/s)?.[1];
+  assert.ok(finals);
+
+  const games = [
+    ...finals.matchAll(/<div class="bracket-game(?: championship-game)?">(.*?)<\/div>/gs),
+  ];
+
+  assert.deepEqual(
+    games.map(([, game]) =>
+      [...game.matchAll(/data-slot="([^"]+)"[^>]*>.*?class="team-name">([^<]+)<\/span>/gs)].map(
+        ([, slot, label]) => [slot, label],
+      ),
+    ),
+    [
+      [
+        ["2-5-1-1", "East winner"],
+        ["2-5-1-2", "Midwest winner"],
+      ],
+      [
+        ["1-5-1-1", "South winner"],
+        ["1-5-1-2", "West winner"],
+      ],
+      [
+        ["3-5-1-2", "Finalist one"],
+        ["3-5-1-1", "Finalist two"],
+      ],
+    ],
+  );
+  assert.equal(slots.at(-1), "champion");
+});
+
 test("replacing an opening winner clears selected descendants through champion", () => {
   const previous = choose([...path, "3-1-1-1"]);
   const next = choose(["1-1-1-2"], previous);
@@ -172,11 +212,16 @@ test("full championship selection, repeated clicks and save work with a seedless
   const page = browser();
 
   for (const [slot, entry] of Object.entries(definition)) {
-    if (entry.team === 1) {
+    if (entry.team === 1 && slot !== "champion") {
       page.click(slot);
     }
   }
 
+  const unconfirmed = page.submit();
+  assert.equal(Object.hasOwn(unconfirmed, "champion"), false);
+  assert.equal(validate(unconfirmed).length, 63);
+
+  page.click("champion");
   page.click("champion");
   const champion = page.button("champion");
   assert.equal(champion.querySelector(".seed"), null);
