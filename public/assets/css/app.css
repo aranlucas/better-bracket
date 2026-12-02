@@ -678,7 +678,12 @@ h3 {
   grid-template-columns: repeat(4, minmax(170px, 1fr));
   align-items: stretch;
   gap: 12px;
-  min-width: 740px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.bracket-rounds > .bracket-round {
+  display: flex;
+  flex-direction: column;
 }
 .bracket-round h3,
 .finals-grid h3 {
@@ -690,7 +695,7 @@ h3 {
 }
 .bracket-games {
   display: flex;
-  min-height: 100%;
+  flex: 1;
   flex-direction: column;
   justify-content: space-around;
   gap: 9px;
@@ -724,6 +729,17 @@ h3 {
   background: var(--mint);
   color: var(--green-dark);
 }
+.team-choice.is-selected .team-name,
+.champion-choice.is-selected .team-name {
+  font-weight: 750;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+.team-choice:focus-visible,
+.champion-choice:focus-visible {
+  outline: 2px solid var(--green-dark);
+  outline-offset: -3px;
+}
 .team-choice:disabled {
   background: #f7faf7;
   color: #9aaba3;
@@ -733,6 +749,7 @@ h3 {
   font-style: italic;
 }
 .team-choice .seed {
+  font-variant-numeric: tabular-nums;
   color: var(--green);
   font-size: 0.7rem;
   font-weight: 800;
@@ -749,7 +766,6 @@ h3 {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 20px;
-  min-width: 530px;
 }
 .finals-grid .bracket-game + .bracket-game {
   margin-top: 22px;
@@ -924,6 +940,16 @@ td strong {
   th,
   td {
     padding: 13px 14px;
+  }
+}
+@media (max-width: 600px) {
+  .finals-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (pointer: coarse) {
+  .team-choice {
+    min-height: 44px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

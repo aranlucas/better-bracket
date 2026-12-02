@@ -3,7 +3,30 @@
 <?php
 $regions = \App\Services\BracketService::REGIONS;
 $roundLabels = [1 => 'Round of 64', 2 => 'Round of 32', 3 => 'Sweet 16', 4 => 'Elite 8'];
-$gamesByRound = \App\Services\BracketService::GAMES_BY_ROUND;
+$regionalGames = [];
+foreach ($definition as $slotId => $slot) {
+    if (isset($roundLabels[$slot['round']])) {
+        $regionalGames[$slot['region']][$slot['round']][$slot['game']][$slotId] = $slot['team_id'];
+    }
+}
+
+$championSlot = 'champion';
+$finalistSlots = $definition[$championSlot]['feeders'];
+$semifinalGames = [];
+foreach ($finalistSlots as $finalistSlot) {
+    $entrants = [];
+    foreach ($definition[$finalistSlot]['feeders'] as $slotId) {
+        $regionalFinal = $definition[$slotId]['feeders'][0];
+        $region = $regions[$definition[$regionalFinal]['region'] - 1];
+        $entrants[$slotId] = ucfirst($region) . ' winner';
+    }
+    $semifinalGames[] = $entrants;
+}
+$championship = array_combine($finalistSlots, ['Finalist one', 'Finalist two']);
+$finalRounds = [
+    ['heading' => 'Final Four', 'games' => $semifinalGames, 'championship' => false],
+    ['heading' => 'Championship', 'games' => [$championship], 'championship' => true],
+];
 ?>
 <section class="container page-heading compact-heading">
     <div><div class="eyebrow">Your tournament path</div><h1>Make your picks</h1><p class="lede">Tap a team to move it through the bracket. Your progress stays here until you save it.</p></div>
@@ -24,23 +47,22 @@ $gamesByRound = \App\Services\BracketService::GAMES_BY_ROUND;
         <section class="bracket-region" aria-labelledby="region-<?= $regionNumber ?>">
             <div class="bracket-region-heading"><span class="region-number">0<?= $regionNumber ?></span><h2 id="region-<?= $regionNumber ?>"><?= e(ucfirst($region)) ?></h2></div>
             <div class="bracket-rounds">
-                <?php foreach ($gamesByRound as $round => $gameCount): ?>
+                <?php foreach ($regionalGames[$regionNumber] as $round => $games): ?>
                     <div class="bracket-round">
                         <h3><?= e($roundLabels[$round]) ?></h3>
                         <div class="bracket-games round-<?= $round ?>">
-                            <?php for ($game = 1; $game <= $gameCount; $game++): ?>
+                            <?php foreach ($games as $game => $slots): ?>
                                 <div class="bracket-game" data-region="<?= $regionNumber ?>" data-round="<?= $round ?>" data-game="<?= $game ?>">
-                                    <?php for ($slot = 1; $slot <= 2; $slot++): ?>
+                                    <?php foreach ($slots as $slotId => $teamId): ?>
                                         <?php
-                                        $slotId = $regionNumber . '-' . $round . '-' . $game . '-' . $slot;
-                                        $team = $teams[$definition[$slotId]['team_id']] ?? null;
+                                        $team = $teamId === null ? null : ($teams[$teamId] ?? null);
                                         ?>
                                         <button type="button" class="team-choice" data-slot="<?= e($slotId) ?>" data-team-id="<?= $team ? (int) $team['id'] : '' ?>" <?= $team ? '' : 'disabled' ?>>
                                             <span class="seed"><?= $team ? (int) $team['seed'] : '' ?></span><span class="team-name"><?= $team ? e($team['team_name']) : 'Winner advances here' ?></span>
                                         </button>
-                                    <?php endfor; ?>
+                                    <?php endforeach; ?>
                                 </div>
-                            <?php endfor; ?>
+                            <?php endforeach; ?>
                         </div>
                     </div>
                 <?php endforeach; ?>
@@ -51,8 +73,21 @@ $gamesByRound = \App\Services\BracketService::GAMES_BY_ROUND;
     <section class="finals-panel" aria-labelledby="finals-heading">
         <div class="bracket-region-heading"><span class="region-number accent-number">★</span><h2 id="finals-heading">Finals</h2></div>
         <div class="finals-grid">
-            <div class="bracket-round"><h3>Final Four</h3><div class="bracket-game"><button type="button" class="team-choice" data-slot="1-5-1-1" data-team-id="" disabled><span class="seed"></span><span class="team-name">South winner</span></button><button type="button" class="team-choice" data-slot="1-5-1-2" data-team-id="" disabled><span class="seed"></span><span class="team-name">West winner</span></button></div><div class="bracket-game"><button type="button" class="team-choice" data-slot="2-5-1-1" data-team-id="" disabled><span class="seed"></span><span class="team-name">East winner</span></button><button type="button" class="team-choice" data-slot="2-5-1-2" data-team-id="" disabled><span class="seed"></span><span class="team-name">Midwest winner</span></button></div></div>
-            <div class="bracket-round"><h3>Championship</h3><div class="bracket-game championship-game"><button type="button" class="team-choice" data-slot="3-5-1-1" data-team-id="" disabled><span class="seed"></span><span class="team-name">Finalist one</span></button><button type="button" class="team-choice" data-slot="3-5-1-2" data-team-id="" disabled><span class="seed"></span><span class="team-name">Finalist two</span></button></div><button type="button" class="champion-choice" id="champion" data-slot="champion" data-team-id="" disabled><span class="champion-label">Champion</span><span class="team-name">Make it all the way</span></button></div>
+            <?php foreach ($finalRounds as $round): ?>
+                <div class="bracket-round">
+                    <h3><?= e($round['heading']) ?></h3>
+                    <?php foreach ($round['games'] as $entrants): ?>
+                        <div class="bracket-game<?= $round['championship'] ? ' championship-game' : '' ?>">
+                            <?php foreach ($entrants as $slotId => $label): ?>
+                                <button type="button" class="team-choice" data-slot="<?= e($slotId) ?>" data-team-id="" disabled><span class="seed"></span><span class="team-name"><?= e($label) ?></span></button>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endforeach; ?>
+                    <?php if ($round['championship']): ?>
+                        <button type="button" class="champion-choice" id="champion" data-slot="<?= e($championSlot) ?>" data-team-id="" disabled><span class="champion-label">Champion</span><span class="team-name">Make it all the way</span></button>
+                    <?php endif; ?>
+                </div>
+            <?php endforeach; ?>
         </div>
     </section>
 </section>
