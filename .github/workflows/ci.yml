@@ -97,11 +97,11 @@ jobs:
               cache-from: type=gha,scope=better-bracket
               cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,scope=better-bracket,mode=max,timeout=2m,ignore-error=true' || '' }}
 
-      - name: Initialize disposable browser fixtures
-        run: |
-          php spark migrate --all
-          php spark db:seed TournamentSeeder
-          pnpm exec e2e-web install chromium --with-deps
+          - name: Initialize disposable browser fixtures
+            run: |
+              php spark migrate --all
+              php spark db:seed TournamentSeeder
+              pnpm exec e2e-web install chromium --with-deps
 
       - name: Browser account and picks regression
         run: pnpm exec e2e run
