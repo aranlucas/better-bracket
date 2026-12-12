@@ -6,6 +6,7 @@ services:
       - "8080:80"
     environment:
       CI_ENVIRONMENT: development
+      BRACKET_LOCK_AT: "${BRACKET_LOCK_AT:-}"
       app_baseURL: http://localhost:8080/
       database_default_hostname: db
       database_default_database: better_bracket

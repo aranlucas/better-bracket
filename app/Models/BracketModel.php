@@ -20,6 +20,20 @@ class BracketModel extends Model
             ->getResultArray();
     }
 
+    /** @return list<array<string, mixed>> */
+    public function acceptedPicks(int $userId): array
+    {
+        return $this->db->table('picks p')
+            ->select('p.group_id, g.name, p.region, p.round, p.game, t.team_name')
+            ->join('user_groups ug', 'ug.group_id = p.group_id AND ug.user_id = p.user_id')
+            ->join('groups g', 'g.id = p.group_id')
+            ->join('teams t', 't.id = p.team_id')
+            ->where('p.user_id', $userId)
+            ->orderBy('p.group_id, p.round, p.region, p.game')
+            ->get()
+            ->getResultArray();
+    }
+
     /** @param list<array{team_id:int, region:int, round:int, game:int, team:int}> $picks */
     public function savePicks(int $groupId, int $userId, array $picks): bool
     {

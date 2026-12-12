@@ -32,6 +32,12 @@ pnpm run dev
 
 The seeder skips import when any teams already exist; it does not repair partial datasets. Portless prints the local URL, normally `https://better-bracket.localhost`; Git worktrees add a branch prefix. Its first run may ask for `sudo` to bind port 443 and trust a local certificate; the app uses the origin supplied by Portless.
 
+## Lock tournament picks
+
+Set `BRACKET_LOCK_AT` in the app environment to a UTC deadline such as `2030-03-20T12:00:00Z`. At that instant all groups become read-only. Each member can see their last saved picks for each current group at `/bracket`, including partial brackets. There is no separate final submission step.
+
+An unset or blank deadline keeps editing open. An invalid timestamp locks editing and logs an error. Removing the deadline or moving it into the future allows members to replace their saved picks again.
+
 ## Checks
 
 ```sh

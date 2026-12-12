@@ -131,6 +131,16 @@
           }
         }
 
+        if (result.data.locked) {
+          group.disabled = true;
+          form.hidden = true;
+          document.querySelector("#bracket-receipt").hidden = false;
+
+          for (const button of buttons) {
+            button.disabled = true;
+          }
+        }
+
         if (!result.ok || !result.data.ok) {
           throw new Error(result.data.error || "Picks could not be saved.");
         }
