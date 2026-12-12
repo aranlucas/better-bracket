@@ -16,10 +16,11 @@ final class BracketTest extends CIUnitTestCase
     {
         $db = db_connect();
         $db->query('CREATE TABLE test_user_groups (user_id INTEGER, group_id INTEGER)');
-        $db->query('CREATE TABLE test_groups (id INTEGER, name TEXT)');
+        $db->query('CREATE TABLE test_groups (id INTEGER, name TEXT, date_created TEXT)');
+        $db->query('CREATE TABLE test_groups_profile (group_id INTEGER, description TEXT, caption TEXT)');
         $db->query('CREATE TABLE test_teams (id INTEGER, team_name TEXT, seed INTEGER, region TEXT)');
         $db->query('CREATE TABLE test_picks (user_id INTEGER, group_id INTEGER, team_id INTEGER, region INTEGER, round INTEGER, game INTEGER, team INTEGER)');
-        $db->query("INSERT INTO test_groups VALUES (1, 'Office pool'), (2, 'Former group')");
+        $db->query("INSERT INTO test_groups (id, name) VALUES (1, 'Office pool'), (2, 'Former group')");
         $db->query('INSERT INTO test_user_groups VALUES (1, 1), (2, 1)');
         $db->query("INSERT INTO test_teams VALUES (1, 'Owls', 1, 'south'), (16, 'Hawks', 16, 'south')");
         $db->query('INSERT INTO test_picks VALUES (2, 1, 16, 1, 1, 1, 2), (1, 2, 16, 1, 1, 1, 2)');
@@ -30,14 +31,29 @@ final class BracketTest extends CIUnitTestCase
             Time::setTestNow('2030-03-20 11:59:59', 'UTC');
             $this->withSession(['user_id' => 1]);
             $stale = ['group_id' => '1', 'picks' => '{"1-1-1-2":16}'];
-            $this->post('/bracket/picks', [csrf_token() => csrf_hash(), 'group_id' => '1', 'picks' => '{"1-1-1-1":1}'])->assertStatus(200);
+            $path = [
+                '1-1-1-2' => 16, '1-2-1-1' => 16, '1-3-1-1' => 16, '1-4-1-1' => 16,
+                '1-5-1-1' => 16, '3-5-1-1' => 16, 'champion' => 16,
+            ];
+            $this->post('/bracket/picks', [
+                csrf_token() => csrf_hash(), 'group_id' => '1', 'picks' => json_encode($path),
+            ])->assertStatus(200);
 
+            $editor = $this->get('/bracket');
+            $editor->assertStatus(200);
+            $page = \Dom\HTMLDocument::createFromString($editor->getBody(), LIBXML_NOERROR);
+            $saved = $page->getElementById('bracket-saved')->textContent;
+            self::assertSame([1 => $path], json_decode($saved, true));
+
+            // A second tab replaces the bracket before the original tab submits late.
+            $this->post('/bracket/picks', [csrf_token() => csrf_hash(), 'group_id' => '1', 'picks' => '{"1-1-1-1":1}'])->assertStatus(200);
             Time::setTestNow('2030-03-20 12:00:00', 'UTC');
             $result = $this->post('/bracket/picks', $stale + [csrf_token() => csrf_hash()]);
             $saved = $db->table('picks')->where(['user_id' => 1, 'group_id' => 1])->get()->getResultArray();
             self::assertSame([1], array_column($saved, 'team_id'));
             $result->assertStatus(409);
             $result->assertJSONFragment(['ok' => false, 'locked' => true]);
+            self::assertSame([1 => ['1-1-1-1' => 1]], json_decode($result->getJSON(), true)['saved']);
             $receipt = $this->get('/bracket');
             $receipt->assertStatus(200);
             $receipt->assertSee('Office pool');

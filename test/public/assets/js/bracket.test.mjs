@@ -121,7 +121,7 @@ test("reversed selection order still clears all invalid descendants", () => {
 
 // A small DOM adapter built from the actual PHP-rendered buttons. It intentionally
 // has no seed element on champion, matching the production view contract.
-function browser(response) {
+function browser(response, saved = {}) {
   const result = response ?? { ok: true, message: "Picks saved." };
 
   const buttons = [
@@ -169,7 +169,13 @@ function browser(response) {
     "bracket-receipt": { hidden: true },
     "bracket-status": status,
     "bracket-definition": { textContent: definitionJSON },
-    "bracket-group": { value: "1" },
+    "bracket-saved": { textContent: JSON.stringify(saved) },
+    "bracket-group": {
+      value: "1",
+      addEventListener(event, handler) {
+        this[event] = handler;
+      },
+    },
   };
 
   let submitted;
@@ -198,6 +204,10 @@ function browser(response) {
   return {
     status,
     form,
+    selectGroup(value) {
+      ids["bracket-group"].value = value;
+      ids["bracket-group"].change();
+    },
     receipt: ids["bracket-receipt"],
     button: (slot) => buttons.find((button) => button.dataset.slot === slot),
     click(slot) {
@@ -269,12 +279,56 @@ test("browser clears stale selections, names, enabled slots and saved picks afte
   assert.equal(validate(page.submit()).length, 7);
 });
 
-test("a late save keeps the rejection visible and offers the submitted picks", async () => {
-  const page = browser({ ok: false, locked: true, error: "Picks are locked." });
+test("reopening and editing a group retains its confirmed path and isolates group drafts", () => {
+  const saved = choose(path);
+  const page = browser(undefined, { 1: saved, 2: { "1-1-1-2": 16 } });
+  assert.equal(page.button("champion").ariaPressed, "true");
+  assert.equal(page.button("champion").querySelector(".team-name").textContent, "south 1");
+  page.click("3-1-1-1");
+  page.selectGroup("2");
+  assert.deepEqual(page.submit(), { "1-1-1-2": 16 });
+  page.selectGroup("3");
+  assert.deepEqual(page.submit(), {});
+  page.selectGroup("1");
+  assert.deepEqual(page.submit(), { ...saved, "3-1-1-1": 33 });
+});
+
+test("picks made before choosing a group only follow the first empty group", () => {
+  const page = browser();
+  page.selectGroup("");
+  page.click("1-1-1-2");
+  page.selectGroup("2");
+  assert.deepEqual(page.submit(), { "1-1-1-2": 16 });
+  page.selectGroup("3");
+  assert.deepEqual(page.submit(), {});
+});
+
+test("a rejected first save leaves no selection on the locked board", async () => {
+  const page = browser({ ok: false, locked: true, error: "Picks are locked.", saved: [] });
   page.click("1-1-1-2");
   page.submit();
   await setImmediate();
 
+  assert.equal(page.button("1-1-1-2").ariaPressed, "false");
+  assert.equal(page.button("1-2-1-1").dataset.teamId, "");
+  assert.equal(page.button("1-1-1-2").disabled, true);
+});
+
+test("a late save keeps the rejection visible and offers the submitted picks", async () => {
+  const page = browser({
+    ok: false,
+    locked: true,
+    error: "Picks are locked.",
+    saved: { 1: { "1-1-1-1": 1 } },
+  });
+
+  page.click("1-1-1-2");
+  page.submit();
+  await setImmediate();
+
+  assert.equal(page.button("1-1-1-2").ariaPressed, "false");
+  assert.equal(page.button("1-1-1-1").ariaPressed, "true");
+  assert.equal(page.button("1-2-1-1").dataset.teamId, "1");
   page.click("1-1-1-1");
   assert.equal(page.status.textContent, "Picks are locked.");
   assert.equal(page.form.hidden, true);

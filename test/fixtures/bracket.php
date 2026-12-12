@@ -30,6 +30,7 @@ if (($argv[1] ?? '') === 'alternate-layout') {
     $definition['champion']['feeders'] = array_reverse($definition['champion']['feeders']);
 }
 $teams = array_column($catalogue, null, 'id');
+$saved = [];
 $groups = [['id' => 1, 'name' => 'Synthetic test group']];
 function view(string $name, array $data): string { return ''; }
 function e(mixed $value): string { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
