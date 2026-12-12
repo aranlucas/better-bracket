@@ -36,7 +36,7 @@ final class BracketTest extends CIUnitTestCase
                 '1-5-1-1' => 16, '3-5-1-1' => 16, 'champion' => 16,
             ];
             $this->post('/bracket/picks', [
-                csrf_token() => csrf_hash(), 'group_id' => '1', 'picks' => json_encode($path),
+                csrf_token() => csrf_hash(), 'group_id' => '1', 'picks' => json_encode($path), 'expected' => '{}',
             ])->assertStatus(200);
 
             $editor = $this->get('/bracket');
@@ -46,7 +46,19 @@ final class BracketTest extends CIUnitTestCase
             self::assertSame([1 => $path], json_decode($saved, true));
 
             // A second tab replaces the bracket before the original tab submits late.
-            $this->post('/bracket/picks', [csrf_token() => csrf_hash(), 'group_id' => '1', 'picks' => '{"1-1-1-1":1}'])->assertStatus(200);
+            $stale['expected'] = json_encode($path);
+            $this->post('/bracket/picks', [
+                csrf_token() => csrf_hash(), 'group_id' => '1', 'picks' => '{"1-1-1-1":1}',
+                'expected' => json_encode(array_reverse($path)),
+            ])->assertStatus(200);
+
+            $conflict = $this->post('/bracket/picks', $stale + [csrf_token() => csrf_hash()]);
+            $conflict->assertStatus(409);
+            $conflict->assertJSONFragment(['ok' => false, 'conflict' => true]);
+            $current = $db->table('picks')->where(['user_id' => 1, 'group_id' => 1])->get()->getResultArray();
+            self::assertSame([1], array_column($current, 'team_id'));
+
+
             Time::setTestNow('2030-03-20 12:00:00', 'UTC');
             $result = $this->post('/bracket/picks', $stale + [csrf_token() => csrf_hash()]);
             $saved = $db->table('picks')->where(['user_id' => 1, 'group_id' => 1])->get()->getResultArray();
