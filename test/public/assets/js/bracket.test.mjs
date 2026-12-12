@@ -179,6 +179,7 @@ function browser(response, saved = {}) {
   };
 
   let submitted;
+  let expected;
 
   const context = {
     window: { BracketState: state },
@@ -190,11 +191,14 @@ function browser(response, saved = {}) {
         selector === ".team-choice, .champion-choice" ? buttons : [],
     },
     fetch(url, options) {
+      expected = JSON.parse(options.body.get("expected"));
       submitted = JSON.parse(options.body.get("picks"));
 
       return Promise.resolve({
         ok: result.ok,
-        json: () => Promise.resolve(result),
+        status: result.status,
+        json: () =>
+          result.html ? Promise.reject(new SyntaxError("Unexpected <")) : Promise.resolve(result),
       });
     },
   };
@@ -208,6 +212,7 @@ function browser(response, saved = {}) {
       ids["bracket-group"].value = value;
       ids["bracket-group"].change();
     },
+    expected: () => expected,
     receipt: ids["bracket-receipt"],
     button: (slot) => buttons.find((button) => button.dataset.slot === slot),
     click(slot) {
@@ -301,6 +306,50 @@ test("picks made before choosing a group only follow the first empty group", () 
   assert.deepEqual(page.submit(), { "1-1-1-2": 16 });
   page.selectGroup("3");
   assert.deepEqual(page.submit(), {});
+});
+
+test("the next save checks the confirmed submission even if editing continued", async () => {
+  const page = browser();
+  page.click("1-1-1-1");
+  page.submit();
+  assert.deepEqual(page.expected(), {});
+  page.click("1-1-1-2");
+  await setImmediate();
+
+  page.submit();
+  assert.deepEqual(page.expected(), { "1-1-1-1": 1 });
+});
+
+test("a conflict preserves the draft and cannot silently overwrite on retry", async () => {
+  const page = browser(
+    { ok: false, conflict: true, error: "Reload to review newer picks." },
+    { 1: { "1-1-1-1": 1 } },
+  );
+
+  page.click("1-1-1-2");
+  page.submit();
+  await setImmediate();
+
+  assert.match(page.status.textContent, /Reload/);
+  assert.equal(page.button("1-1-1-2").ariaPressed, "true");
+  assert.deepEqual(page.submit(), { "1-1-1-2": 16 });
+  assert.deepEqual(page.expected(), { "1-1-1-1": 1 });
+});
+
+test("an expired tab gets reload guidance while membership errors stay specific", async () => {
+  const expired = browser({ ok: false, status: 403, html: true });
+  expired.click("1-1-1-2");
+  expired.submit();
+  await setImmediate();
+
+  assert.match(expired.status.textContent, /Reload/);
+  assert.equal(expired.button("1-1-1-2").ariaPressed, "true");
+
+  const removed = browser({ ok: false, status: 403, error: "Membership required." });
+  removed.submit();
+  await setImmediate();
+
+  assert.equal(removed.status.textContent, "Membership required.");
 });
 
 test("a rejected first save leaves no selection on the locked board", async () => {

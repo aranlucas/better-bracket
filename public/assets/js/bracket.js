@@ -131,6 +131,7 @@
     const body = new URLSearchParams();
     body.set("group_id", group.value);
     body.set("picks", JSON.stringify(picks));
+    body.set("expected", JSON.stringify(saved[submittedGroup] ?? {}));
     body.set("csrf_token", form.dataset.csrfToken);
 
     if (status) {
@@ -142,10 +143,22 @@
       headers: { "X-Requested-With": "XMLHttpRequest", "X-CSRF-TOKEN": form.dataset.csrfToken },
       body: body,
     })
-      .then(function (response) {
-        return response.json().then(function (data) {
-          return { ok: response.ok, data: data };
+      .then(async function (response) {
+        const data = await response.json().catch(function (error) {
+          if (response.status !== 403) {
+            throw error;
+          }
+
+          return {};
         });
+
+        if (response.status === 403 && !data.error) {
+          throw new Error(
+            "Save refused. Reload to refresh your session and review the latest picks.",
+          );
+        }
+
+        return { ok: response.ok, data: data };
       })
       .then(function (result) {
         if (result.data.csrfHash && csrfToken) {
