@@ -9,6 +9,9 @@ use App\Models\GroupModel;
 use App\Services\BracketService;
 use CodeIgniter\HTTP\ResponseInterface;
 use CodeIgniter\HTTP\Exceptions\HTTPException;
+use CodeIgniter\I18n\Time;
+use DateTimeImmutable;
+use DateTimeZone;
 use InvalidArgumentException;
 
 class Bracket extends BaseController
@@ -20,9 +23,18 @@ class Bracket extends BaseController
             return redirect()->to('/login');
         }
 
-        $groupModel = new GroupModel();
+        $bracket = new BracketModel();
+        if ($this->locked()) {
+            $receipts = [];
+            foreach ($bracket->acceptedPicks($userId) as $pick) {
+                $receipts[$pick['group_id']][] = $pick;
+            }
 
-        $teams = (new BracketModel())->bracketTeams();
+            return view('bracket/receipt', ['receipts' => $receipts]);
+        }
+
+        $groupModel = new GroupModel();
+        $teams = $bracket->bracketTeams();
 
         return view('bracket/index', [
             'title'  => 'Make your picks',
@@ -37,6 +49,14 @@ class Bracket extends BaseController
         $userId = current_user_id();
         if ($userId === null) {
             return $this->json(['ok' => false, 'error' => 'Please sign in again.'], 401);
+        }
+
+        if ($this->locked()) {
+            return $this->json([
+                'ok' => false,
+                'locked' => true,
+                'error' => 'Picks are locked. Your changes were not saved.',
+            ], 409);
         }
 
         try {
@@ -80,6 +100,24 @@ class Bracket extends BaseController
             'ok'       => true,
             'message'  => 'Picks saved.',
         ]);
+    }
+
+    private function locked(): bool
+    {
+        $deadline = env('BRACKET_LOCK_AT', '');
+        if ($deadline === '') {
+            return false;
+        }
+
+        $format = 'Y-m-d\TH:i:s\Z';
+        $lock = DateTimeImmutable::createFromFormat($format, (string) $deadline, new DateTimeZone('UTC'));
+        if (! $lock || $lock->format($format) !== $deadline) {
+            log_message('error', 'Invalid BRACKET_LOCK_AT. Picks are locked until corrected.');
+
+            return true;
+        }
+
+        return Time::now() >= $lock;
     }
 
     /** @param array<string, mixed> $data */

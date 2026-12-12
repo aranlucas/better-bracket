@@ -8,6 +8,8 @@ import { readFileSync } from "node:fs";
 
 import { resolve } from "node:path";
 
+import { setImmediate } from "node:timers/promises";
+
 import { test } from "vitest";
 
 import vm from "node:vm";
@@ -119,7 +121,9 @@ test("reversed selection order still clears all invalid descendants", () => {
 
 // A small DOM adapter built from the actual PHP-rendered buttons. It intentionally
 // has no seed element on champion, matching the production view contract.
-function browser() {
+function browser(response) {
+  const result = response ?? { ok: true, message: "Picks saved." };
+
   const buttons = [
     ...html.matchAll(
       /<button[^>]*data-slot="([^"]+)"[^>]*data-team-id="([^"]*)"[^>]*>(.*?)<\/button>/gs,
@@ -162,6 +166,7 @@ function browser() {
 
   const ids = {
     "bracket-form": form,
+    "bracket-receipt": { hidden: true },
     "bracket-status": status,
     "bracket-definition": { textContent: definitionJSON },
     "bracket-group": { value: "1" },
@@ -182,8 +187,8 @@ function browser() {
       submitted = JSON.parse(options.body.get("picks"));
 
       return Promise.resolve({
-        ok: true,
-        json: () => Promise.resolve({ ok: true, message: "Picks saved." }),
+        ok: result.ok,
+        json: () => Promise.resolve(result),
       });
     },
   };
@@ -192,6 +197,8 @@ function browser() {
 
   return {
     status,
+    form,
+    receipt: ids["bracket-receipt"],
     button: (slot) => buttons.find((button) => button.dataset.slot === slot),
     click(slot) {
       const button = this.button(slot);
@@ -260,4 +267,16 @@ test("browser clears stale selections, names, enabled slots and saved picks afte
 
   assert.equal(page.button("champion").querySelector(".team-name").textContent, "south 16");
   assert.equal(validate(page.submit()).length, 7);
+});
+
+test("a late save keeps the rejection visible and offers the submitted picks", async () => {
+  const page = browser({ ok: false, locked: true, error: "Picks are locked." });
+  page.click("1-1-1-2");
+  page.submit();
+  await setImmediate();
+
+  page.click("1-1-1-1");
+  assert.equal(page.status.textContent, "Picks are locked.");
+  assert.equal(page.form.hidden, true);
+  assert.equal(page.receipt.hidden, false);
 });
