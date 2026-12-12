@@ -32,8 +32,8 @@ $finalRounds = [
     <div><div class="eyebrow">Your tournament path</div><h1>Make your picks</h1><p class="lede">Tap a team to move it through the bracket. Your progress stays here until you save it.</p></div>
 </section>
 <section class="container bracket-controls card">
-    <div class="field"><label for="bracket-group">Save picks to</label><select id="bracket-group" name="group_id" form="bracket-form" <?= $groups === [] ? 'disabled' : '' ?>><option value="">Choose a group</option><?php foreach ($groups as $group): ?><option value="<?= (int) $group['id'] ?>"><?= e($group['name']) ?></option><?php endforeach; ?></select></div>
-    <?php if ($groups === []): ?><p class="control-note">Create a group before saving picks. <a class="text-link" href="<?= base_url('groups/new') ?>">Create one now →</a></p><?php else: ?><p id="bracket-status" class="control-note" role="status">No picks saved yet.</p><?php endif; ?>
+    <div class="field"><label for="bracket-group">Save picks to</label><select id="bracket-group" name="group_id" form="bracket-form" <?= $groups === [] ? 'disabled' : '' ?>><option value="">Choose a group</option><?php foreach ($groups as $group): ?><option value="<?= (int) $group['id'] ?>" <?= count($groups) === 1 ? 'selected' : '' ?>><?= e($group['name']) ?></option><?php endforeach; ?></select></div>
+    <?php if ($groups === []): ?><p class="control-note">Create a group before saving picks. <a class="text-link" href="<?= base_url('groups/new') ?>">Create one now →</a></p><?php else: ?><p id="bracket-status" class="control-note" role="status">Choose a group to load your saved picks.</p><?php endif; ?>
     <a id="bracket-receipt" class="text-link" href="<?= base_url('bracket') ?>" hidden>View submitted picks</a>
     <form id="bracket-form" action="<?= base_url('bracket/picks') ?>" method="post" data-csrf-token="<?= e(csrf_hash()) ?>">
         <?= csrf_field() ?>
@@ -92,5 +92,6 @@ $finalRounds = [
         </div>
     </section>
 </section>
+<script type="application/json" id="bracket-saved"><?= json_encode($saved, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
 <script type="application/json" id="bracket-definition"><?= json_encode($definition, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
 <?= view('layouts/footer', ['scripts' => ['assets/js/bracket-state.js', 'assets/js/bracket.js']]) ?>

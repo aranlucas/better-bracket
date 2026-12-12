@@ -24,7 +24,7 @@ class BracketModel extends Model
     public function acceptedPicks(int $userId): array
     {
         return $this->db->table('picks p')
-            ->select('p.group_id, g.name, p.region, p.round, p.game, t.team_name')
+            ->select('p.group_id, g.name, p.region, p.round, p.game, p.team, p.team_id, t.team_name')
             ->join('user_groups ug', 'ug.group_id = p.group_id AND ug.user_id = p.user_id')
             ->join('groups g', 'g.id = p.group_id')
             ->join('teams t', 't.id = p.team_id')

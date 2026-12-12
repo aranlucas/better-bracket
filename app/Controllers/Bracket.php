@@ -40,6 +40,7 @@ class Bracket extends BaseController
             'title'  => 'Make your picks',
             'groups' => $groupModel->forUser($userId),
             'teams'  => array_column($teams, null, 'id'),
+            'saved' => $this->savedSelections($bracket, $userId),
             'definition' => BracketService::definition($teams),
         ]);
     }
@@ -55,6 +56,7 @@ class Bracket extends BaseController
             return $this->json([
                 'ok' => false,
                 'locked' => true,
+                'saved' => $this->savedSelections(new BracketModel(), $userId),
                 'error' => 'Picks are locked. Your changes were not saved.',
             ], 409);
         }
@@ -100,6 +102,20 @@ class Bracket extends BaseController
             'ok'       => true,
             'message'  => 'Picks saved.',
         ]);
+    }
+
+    /** @return array<int, array<string, int>> */
+    private function savedSelections(BracketModel $bracket, int $userId): array
+    {
+        $saved = [];
+        foreach ($bracket->acceptedPicks($userId) as $pick) {
+            $slot = (int) $pick['round'] === 6
+                ? 'champion'
+                : "{$pick['region']}-{$pick['round']}-{$pick['game']}-{$pick['team']}";
+            $saved[(int) $pick['group_id']][$slot] = (int) $pick['team_id'];
+        }
+
+        return $saved;
     }
 
     private function locked(): bool

@@ -7,7 +7,11 @@
     return;
   }
 
-  let picks = {};
+  const group = document.querySelector("#bracket-group");
+  const saved = JSON.parse(document.querySelector("#bracket-saved").textContent);
+  const drafts = new Map();
+  let activeGroup = group.value;
+  let picks = saved[activeGroup] ?? {};
   const status = document.querySelector("#bracket-status");
   const csrfToken = document.querySelector('meta[name="csrf-token"]');
 
@@ -78,15 +82,43 @@
   }
 
   for (const button of buttons) {
-    button.ariaPressed = "false";
     bindButton(button);
   }
 
+  function showGroup() {
+    render();
+
+    if (status) {
+      if (picks === saved[activeGroup]) {
+        status.textContent = "Saved picks loaded.";
+      } else if (Object.keys(picks).length) {
+        status.textContent = "Unsaved picks.";
+      } else {
+        status.textContent = activeGroup
+          ? "No picks saved yet."
+          : "Choose a group to load your saved picks.";
+      }
+    }
+  }
+
+  showGroup();
+  group.addEventListener("change", function () {
+    drafts.set(activeGroup, picks);
+    activeGroup = group.value;
+    picks = drafts.get(activeGroup) ?? saved[activeGroup] ?? {};
+
+    if (activeGroup && !drafts.has(activeGroup) && !saved[activeGroup] && drafts.has("")) {
+      picks = drafts.get("");
+      drafts.delete("");
+    }
+
+    showGroup();
+  });
+
   form.addEventListener("submit", function (event) {
     event.preventDefault();
-    const group = document.querySelector("#bracket-group");
 
-    if (!group || !group.value) {
+    if (!group.value) {
       if (status) {
         status.textContent = "Choose a group before saving your picks.";
       }
@@ -94,6 +126,8 @@
       return;
     }
 
+    const submittedGroup = activeGroup;
+    const submittedPicks = picks;
     const body = new URLSearchParams();
     body.set("group_id", group.value);
     body.set("picks", JSON.stringify(picks));
@@ -132,6 +166,8 @@
         }
 
         if (result.data.locked) {
+          picks = result.data.saved[activeGroup] ?? {};
+          render();
           group.disabled = true;
           form.hidden = true;
           document.querySelector("#bracket-receipt").hidden = false;
@@ -145,7 +181,9 @@
           throw new Error(result.data.error || "Picks could not be saved.");
         }
 
-        if (status) {
+        saved[submittedGroup] = submittedPicks;
+
+        if (status && !form.hidden && activeGroup === submittedGroup && picks === submittedPicks) {
           status.textContent = result.data.message;
         }
 
