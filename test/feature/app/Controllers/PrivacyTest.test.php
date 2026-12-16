@@ -11,6 +11,14 @@ final class PrivacyTest extends CIUnitTestCase
 {
     use FeatureTestTrait;
 
+    public function testApplicationRequiresSecureSessionCookies(): void
+    {
+        $cookie = new \Config\Cookie();
+        self::assertTrue($cookie->secure);
+        self::assertTrue($cookie->httponly);
+        self::assertSame('Lax', $cookie->samesite);
+    }
+
     public function testOldSessionsCannotAccessPicks(): void
     {
         $this->withSession(['user_id' => 1])->get('/bracket')->assertRedirectTo('/login');

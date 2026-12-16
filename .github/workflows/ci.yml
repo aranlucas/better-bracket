@@ -112,6 +112,11 @@ jobs:
           # Substitute the offline provider only in the disposable checkout after the image build.
           sed -i 's/use App\\Services\\SharedAuth;/use Tests\\Support\\FakeAuth as SharedAuth;/' app/Controllers/Auth.php
           grep -q 'FakeAuth as SharedAuth' app/Controllers/Auth.php
+          # Spark serves plain HTTP on loopback. Only this post-build browser fixture
+          # may send cookies over HTTP. PHPUnit checks the unmodified cookie policy.
+          test "$app_baseURL" = "http://127.0.0.1:8080/"
+          sed -i 's/$this->secure = true;/$this->secure = false;/' app/Config/Cookie.php
+          grep -Fq '$this->secure = false;' app/Config/Cookie.php
           pnpm exec e2e run
 
       - name: Upload browser and PHP evidence
