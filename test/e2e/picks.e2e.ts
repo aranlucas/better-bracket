@@ -1,24 +1,23 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { test } from "@e2e-dev/web";
-import { credentials, expect } from "e2e";
+import { expect } from "e2e";
 
 // Contract: actual browser submissions must persist, rejected mutations must
 // preserve data, and a corrected retry and logout must use the rotated CSRF token.
-test("register, create a group, save and correct picks, then sign out and in", async ({
+test("sign in, create a group, save and correct picks, then sign out and in", async ({
   app,
   screen,
   browser,
 }) => {
-  const email = `audit-${randomUUID()}@example.test`;
   const groupName = `Audit crew ${randomUUID()}`;
   await app.open("/login");
-  await screen.getByLabel("First name").fill("Audit");
-  await screen.getByLabel("Last name").fill("Player");
-  await browser.locator("#register-email").fill(email);
-  await browser.locator("#register-password").fill(credentials.user("player").password);
-  await screen.getByRole("button", "Create account").tap();
+  await screen.getByRole("link", "Sign in with Sidequest").tap();
   await expect(browser).toHaveURL("/dashboard");
+
+  await app.open("/profile");
+  await expect(screen.getByRole("heading", "Fixture Player")).toBeVisible();
+  await expect(browser.locator(".profile-card .muted")).toHaveText("fixture@example.test");
 
   await app.open("/groups/new");
   await screen.getByLabel("Group name").fill(groupName);
@@ -36,20 +35,6 @@ test("register, create a group, save and correct picks, then sign out and in", a
     ]);
 
     expect(response.status).toBe(status);
-  }
-
-  function savedTeams() {
-    // Inspect persistence independently of the HTTP success message. The UUID
-    // email is generated here, never supplied by an external user.
-    return execFileSync(
-      "psql",
-      [
-        "-At",
-        "-c",
-        `SELECT p.team_id FROM picks p JOIN users u ON u.id=p.user_id WHERE u.email='${email}' ORDER BY p.team_id`,
-      ],
-      { encoding: "utf8" },
-    ).trim();
   }
 
   await save(200);
@@ -99,8 +84,19 @@ test("register, create a group, save and correct picks, then sign out and in", a
 
   await screen.getByRole("button", "Sign out").tap();
   await expect(browser).toHaveURL("/login");
-  await browser.locator("#login-email").fill(email);
-  await browser.locator("#login-password").fill(credentials.user("player").password);
-  await screen.getByRole("button", "Sign in", { exact: false }).tap();
+  await screen.getByRole("link", "Sign in with Sidequest").tap();
   await expect(browser).toHaveURL("/dashboard");
 });
+
+function savedTeams() {
+  // Inspect persistence independently of the HTTP success message.
+  return execFileSync(
+    "psql",
+    [
+      "-At",
+      "-c",
+      `SELECT p.team_id FROM picks p JOIN users u ON u.id=p.user_id WHERE u.auth_sub='player' ORDER BY p.team_id`,
+    ],
+    { encoding: "utf8" },
+  ).trim();
+}

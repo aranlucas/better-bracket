@@ -12,7 +12,7 @@ class Cookie extends BaseConfig
     public $expires = 0;
     public string $path = '/';
     public string $domain = '';
-    public bool $secure = false;
+    public bool $secure = true;
     public bool $httponly = true;
     public string $samesite = 'Lax';
     public bool $raw = false;
@@ -20,6 +20,8 @@ class Cookie extends BaseConfig
     public function __construct()
     {
         parent::__construct();
-        $this->secure = (bool) env('cookie.secure', false);
+        $this->secure = true;
+        $this->httponly = true;
+        $this->samesite = 'Lax';
     }
 }

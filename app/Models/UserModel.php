@@ -5,20 +5,20 @@ declare(strict_types=1);
 namespace App\Models;
 
 use CodeIgniter\Model;
-use Throwable;
+use DomainException;
 
 class UserModel extends Model
 {
     protected $table = 'users';
     protected $primaryKey = 'id';
     protected $returnType = 'array';
-    protected $allowedFields = ['email', 'password'];
+    protected $allowedFields = ['auth_sub'];
     protected $useTimestamps = false;
 
     /** @return array<string, mixed>|null */
-    public function findByEmail(string $email): ?array
+    public function findBySubject(string $sub): ?array
     {
-        $user = $this->where('email', strtolower(trim($email)))->first();
+        $user = $this->where('auth_sub', $sub)->first();
 
         return is_array($user) ? $user : null;
     }
@@ -36,73 +36,55 @@ class UserModel extends Model
         return is_array($profile) ? $profile : null;
     }
 
-    /** @return array{id?: int, email?: string, error?: string} */
-    public function createAccount(string $first, string $last, string $email, string $password): array
+    /** @param array<mixed> $rows */
+    public function bindSubjects(array $rows, bool $apply = false): void
     {
-        $email = strtolower(trim($email));
-
-        if ($this->findByEmail($email) !== null) {
-            return ['error' => 'That email address is already registered.'];
+        if (! array_is_list($rows) || $rows === []) {
+            throw new DomainException('Expected a non-empty list of mappings.');
+        }
+        $errors = $bindings = $subjects = [];
+        foreach ($rows as $index => $row) {
+            $id = $row['id'] ?? null;
+            $sub = $row['sub'] ?? null;
+            if (! is_int($id) || $id < 1 || $id > 2147483647 || ! is_string($sub) || $sub === ''
+                || trim($sub) !== $sub || strlen($sub) > 255 || isset($bindings[$id]) || isset($subjects[$sub])) {
+                $errors[] = "Invalid or duplicate mapping at index $index.";
+                continue;
+            }
+            $bindings[$id] = $sub;
+            $subjects[$sub] = true;
+            $user = $this->find($id);
+            $owner = $this->findBySubject($sub);
+            if (! is_array($user)) {
+                $errors[] = "Missing user $id.";
+            } elseif (($user['auth_sub'] !== null && $user['auth_sub'] !== $sub)
+                || ($owner !== null && (int) $owner['id'] !== $id)) {
+                $errors[] = "Binding conflict for user $id.";
+            }
+        }
+        if ($errors !== []) {
+            throw new DomainException(implode(PHP_EOL, $errors));
+        }
+        if (! $apply) {
+            return;
         }
 
+        if (! $this->db->transBegin()) {
+            throw new DomainException('Unable to start mapping transaction.');
+        }
         try {
-            $this->db->transBegin();
-            $this->insert([
-                'email'    => $email,
-                'password' => password_hash($password, PASSWORD_DEFAULT),
-            ]);
-
-            $id = (int) $this->getInsertID();
-            if ($id < 1) {
-                throw new \RuntimeException('The user id was not returned after insert.');
+            foreach ($bindings as $id => $sub) {
+                $this->db->table('users')->where('id', $id)->where('auth_sub', null)->update(['auth_sub' => $sub]);
+                if (! $this->db->transStatus() || (int) ($this->findBySubject($sub)['id'] ?? 0) !== $id) {
+                    throw new DomainException("Mapping changed for user $id. Retry the dry run.");
+                }
             }
-
-            $this->db->table('users_profile')->insert([
-                'user_id' => $id,
-                'first'   => $first,
-                'last'    => $last,
-            ]);
-
-            if (! $this->db->transStatus()) {
-                throw new \RuntimeException('The account transaction failed.');
+            if (! $this->db->transCommit()) {
+                throw new DomainException('Unable to commit mappings.');
             }
-
-            $this->db->transCommit();
-
-            return ['id' => $id, 'email' => $email];
-        } catch (Throwable $exception) {
+        } catch (\Throwable $error) {
             $this->db->transRollback();
-            log_message('error', 'Account creation failed: ' . $exception->getMessage());
-
-            return ['error' => 'We could not create the account right now. Please try again.'];
+            throw $error;
         }
-    }
-
-    /** @return array{id: int, email: string}|null */
-    public function authenticate(string $email, string $password): ?array
-    {
-        $user = $this->findByEmail($email);
-        if ($user === null) {
-            return null;
-        }
-
-        $valid = password_verify($password, (string) $user['password']);
-        $legacyHash = hash('sha256', strtolower(trim($email)) . $password);
-
-        // Existing installs used an unsalted SHA-256 digest. Upgrade it in place
-        // after the first successful login so no account reset is required.
-        if (! $valid && hash_equals((string) $user['password'], $legacyHash)) {
-            $valid = true;
-        }
-
-        if (! $valid) {
-            return null;
-        }
-
-        if (password_needs_rehash((string) $user['password'], PASSWORD_DEFAULT)) {
-            $this->update($user['id'], ['password' => password_hash($password, PASSWORD_DEFAULT)]);
-        }
-
-        return ['id' => (int) $user['id'], 'email' => (string) $user['email']];
     }
 }

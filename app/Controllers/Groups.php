@@ -120,27 +120,19 @@ class Groups extends BaseController
             throw PageNotFoundException::forPageNotFound('Group not found.');
         }
 
-        $email = strtolower(trim((string) $this->request->getPost('email')));
-        if ($email === '') {
-            $email = (string) session()->get('email');
-        }
-        if (! $this->validateData(['email' => $email], ['email' => 'required|valid_email'])) {
-            session()->setFlashdata('error', 'Enter a valid member email address.');
-
-            return redirect()->to('/groups/' . $id);
-        }
-
-        $user = (new UserModel())->findByEmail($email);
-        if ($user === null
-            || ((int) $user['id'] !== $userId && ! $groupModel->isMember($id, $userId))
-            || $groupModel->isMember($id, (int) $user['id'])
-        ) {
-            session()->setFlashdata('error', 'Unable to add that member.');
-
-            return redirect()->to('/groups/' . $id);
+        $target = $userId;
+        $requested = $this->request->getPost('member_id');
+        if ($requested !== null) {
+            if (! $groupModel->isMember($id, $userId)
+                || ! $this->validateData(['member_id' => $requested], ['member_id' => 'required|is_natural_no_zero|max_length[10]'])
+                || (int) $requested > 2147483647
+                || empty((new UserModel())->find((int) $requested)['auth_sub'])) {
+                return redirect()->to('/groups/' . $id)->with('error', 'Unable to add that member.');
+            }
+            $target = (int) $requested;
         }
 
-        if (! $groupModel->addMember($id, (int) $user['id'])) {
+        if (! $groupModel->addMember($id, $target)) {
             session()->setFlashdata('error', 'We could not add that member right now.');
 
             return redirect()->to('/groups/' . $id);

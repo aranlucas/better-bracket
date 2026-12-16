@@ -22,5 +22,4 @@ export default {
   retries: 0,
   timeout: 120_000,
   reporters: ["list", "junit"],
-  credentials: { player: { username: "fixture", password: "ci-only-password" } },
 } satisfies E2EConfig;

@@ -9,8 +9,8 @@ $routes->get('/', 'Home::index');
 $routes->get('health/live', 'Health::live');
 $routes->get('health/ready', 'Health::ready');
 $routes->get('login', 'Auth::loginForm');
-$routes->post('login', 'Auth::login');
-$routes->post('register', 'Auth::register');
+$routes->get('login/sidequest', 'Auth::login');
+$routes->get('api/auth/callback/sidequest', 'Auth::callback');
 $routes->post('logout', 'Auth::logout');
 
 $routes->get('dashboard', 'Dashboard::index');

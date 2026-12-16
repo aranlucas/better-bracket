@@ -7,7 +7,9 @@ services:
     environment:
       CI_ENVIRONMENT: development
       BRACKET_LOCK_AT: "${BRACKET_LOCK_AT:-}"
-      app_baseURL: http://localhost:8080/
+      app_baseURL: "${BRACKET_BASE_URL:-https://better-bracket.localhost/}"
+      SIDEQUEST_CLIENT_ID: "${SIDEQUEST_CLIENT_ID:-}"
+      SIDEQUEST_CLIENT_SECRET: "${SIDEQUEST_CLIENT_SECRET:-}"
       database_default_hostname: db
       database_default_database: better_bracket
       database_default_username: better_bracket

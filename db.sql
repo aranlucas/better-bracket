@@ -16,7 +16,7 @@ CREATE TABLE users
 (
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   email character varying(125) NOT NULL,
-  password varchar(256) NOT NULL,
+  auth_sub varchar(255) UNIQUE,
   date_joined timestamp without time zone DEFAULT statement_timestamp(),
   CONSTRAINT emails UNIQUE(email)
 );

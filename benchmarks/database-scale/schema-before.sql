@@ -1,6 +1,6 @@
 CREATE SCHEMA scale_bench;
 SET search_path TO scale_bench,public;
-CREATE TABLE IF NOT EXISTS users (id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, email varchar(125) NOT NULL UNIQUE, password varchar(256) NOT NULL, date_joined timestamp without time zone NOT NULL DEFAULT statement_timestamp());
+CREATE TABLE IF NOT EXISTS users (id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, email varchar(125) NOT NULL UNIQUE, password varchar(256), date_joined timestamp without time zone NOT NULL DEFAULT statement_timestamp());
 CREATE TABLE IF NOT EXISTS users_profile (user_id integer PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, first varchar(125) NOT NULL, last varchar(125) NOT NULL, description text, caption varchar(125));
 CREATE TABLE IF NOT EXISTS groups (id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, name varchar(125) NOT NULL UNIQUE, date_created timestamp without time zone NOT NULL DEFAULT statement_timestamp());
 CREATE TABLE IF NOT EXISTS groups_profile (group_id integer PRIMARY KEY REFERENCES groups(id) ON DELETE CASCADE, picturelocation varchar(256), description text, caption varchar(125));
