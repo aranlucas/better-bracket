@@ -56,7 +56,7 @@ class GroupModel extends Model
     public function members(int $id): array
     {
         return $this->db->table('user_groups ug')
-            ->select('u.id, u.email, up.first, up.last')
+            ->select('u.id, up.first, up.last')
             ->join('users u', 'u.id = ug.user_id')
             ->join('users_profile up', 'up.user_id = u.id', 'left')
             ->where('ug.group_id', $id)

@@ -15,7 +15,7 @@ class Auth extends BaseController
             return redirect()->to('/dashboard');
         }
 
-        return view('auth/login', ['title' => 'Sign in']);
+        return view('auth/login', ['title' => 'Sign in', 'input' => session()->getFlashdata('auth_input') ?? []]);
     }
 
     public function login(): ResponseInterface
@@ -28,7 +28,7 @@ class Auth extends BaseController
         if (! $this->allowAuthAttempt('login', $email, 5, 300)) {
             session()->setFlashdata('error', 'Too many sign-in attempts. Please wait a few minutes and try again.');
 
-            return redirect()->back()->withInput()->setStatusCode(429);
+            return $this->retryForm()->setStatusCode(429);
         }
 
         $password = (string) $this->request->getPost('password');
@@ -37,7 +37,7 @@ class Auth extends BaseController
         if ($user === null) {
             session()->setFlashdata('error', 'The email or password is incorrect.');
 
-            return redirect()->back()->withInput();
+            return $this->retryForm();
         }
 
         session()->regenerate(true);
@@ -62,7 +62,7 @@ class Auth extends BaseController
         if (! $this->allowAuthAttempt('register', $data['email'], 5, 900)) {
             session()->setFlashdata('error', 'Too many registration attempts. Please wait and try again.');
 
-            return redirect()->back()->withInput()->setStatusCode(429);
+            return $this->retryForm()->setStatusCode(429);
         }
 
         if (! $this->validateData($data, [
@@ -73,7 +73,7 @@ class Auth extends BaseController
         ])) {
             session()->setFlashdata('error', implode(' ', $this->validator->getErrors()));
 
-            return redirect()->back()->withInput();
+            return $this->retryForm();
         }
 
         $result = (new UserModel())->createAccount(
@@ -86,7 +86,7 @@ class Auth extends BaseController
         if (isset($result['error'])) {
             session()->setFlashdata('error', $result['error']);
 
-            return redirect()->back()->withInput();
+            return $this->retryForm();
         }
 
         session()->regenerate(true);
@@ -105,6 +105,11 @@ class Auth extends BaseController
         session()->destroy();
 
         return redirect()->to('/login');
+    }
+
+    private function retryForm(): ResponseInterface
+    {
+        return redirect()->back()->with('auth_input', $this->request->getPost(['email', 'first', 'last']));
     }
 
     private function allowAuthAttempt(string $action, string $email, int $capacity, int $seconds): bool
