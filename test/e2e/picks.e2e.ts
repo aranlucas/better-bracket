@@ -15,6 +15,10 @@ test("sign in, create a group, save and correct picks, then sign out and in", as
   await screen.getByRole("link", "Sign in with Sidequest").tap();
   await expect(browser).toHaveURL("/dashboard");
 
+  await app.open("/profile");
+  await expect(screen.getByRole("heading", "Fixture Player")).toBeVisible();
+  await expect(browser.locator(".profile-card .muted")).toHaveText("fixture@example.test");
+
   await app.open("/groups/new");
   await screen.getByLabel("Group name").fill(groupName);
   await screen.getByRole("button", "Create group").tap();

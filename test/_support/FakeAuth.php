@@ -14,6 +14,7 @@ final class FakeAuth extends SharedAuth
 {
     public string $fault = '';
     public array $params = [];
+    public bool $requestedProfile = false;
     private Jwks $keys;
 
     public function __construct(string $id, string $secret, string $baseURL)
@@ -44,10 +45,28 @@ final class FakeAuth extends SharedAuth
         if ($url === 'https://auth.aranlucas.workers.dev/api/auth/jwks') {
             return new CurlResponse(json_encode($this->keys, JSON_THROW_ON_ERROR));
         }
+        if ($url === 'https://auth.aranlucas.workers.dev/api/auth/oauth2/userinfo?schema=openid') {
+            $this->requestedProfile = true;
+            if ($postBody !== null || ! in_array('Authorization: Bearer opaque', $headers, true)) {
+                return new CurlResponse('{"error":"invalid_token"}', 401);
+            }
+            $profile = ['sub' => $this->fault === 'mismatch' ? 'other' : 'player', 'name' => 'Fixture Player'];
+            if ($this->fault !== 'no-email') {
+                $profile['email'] = 'fixture@example.test';
+            }
+
+            return new CurlResponse(json_encode($profile, JSON_THROW_ON_ERROR));
+        }
         if ($url !== 'https://auth.aranlucas.workers.dev/api/auth/oauth2/token' || empty($postBody['code_verifier'])) {
             throw new \LogicException('Unexpected provider request');
         }
+        if (! in_array('Authorization: Basic ' . base64_encode('fixture:secret'), $headers, true)
+            || isset($postBody['client_id']) || isset($postBody['client_secret'])) {
+            return new CurlResponse('{"error":"invalid_client"}', 401);
+        }
         $claims = [
+            'auth_time' => time(), 'acr' => '0',
+            'at_hash' => rtrim(strtr(base64_encode(substr(hash('sha256', 'opaque', true), 0, 16)), '+/', '-_'), '='),
             'iss' => 'https://auth.aranlucas.workers.dev/api/auth', 'aud' => 'fixture',
             'exp' => time() + 60, 'iat' => time(), 'sub' => 'player', 'nonce' => $_SESSION[self::NONCE],
         ];

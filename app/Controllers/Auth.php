@@ -36,16 +36,20 @@ class Auth extends BaseController
                 $client->authenticate(); // Redirects to Sidequest and exits.
                 throw new \DomainException();
             }
-            $sub = $client->subject();
+            $identity = $client->identity();
         } catch (\Throwable) {
             return redirect()->to('/login')->with('error', 'Sidequest sign-in failed. Please try again.');
         }
 
-        if ((new UserModel())->findBySubject($sub) === null) {
+        if ((new UserModel())->findBySubject($identity['sub']) === null) {
             return redirect()->to('/login')->with('error', 'Ask the operator for a Better Bracket invitation.');
         }
         session()->regenerate(true);
-        session()->set('auth_sub', $sub);
+        session()->set([
+            'auth_sub' => $identity['sub'],
+            'display_name' => $identity['name'],
+            'display_email' => $identity['email'],
+        ]);
 
         return redirect()->to('/dashboard');
     }
