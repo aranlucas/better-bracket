@@ -46,7 +46,11 @@ final class SharedAuthTest extends TestCase
         $original = $_REQUEST;
         $session = $_SESSION ?? [];
         try {
-            foreach (['', 'no-email', 'mismatch', 'state', 'missing', 'nonce', 'exp', 'iss', 'aud', 'signature', 'RS384', 'ES256', 'sub'] as $fault) {
+            $previousKeyId = null;
+            foreach ([
+                '', 'no-email', 'mismatch', 'state', 'missing', 'nonce', 'exp', 'iss', 'aud', 'signature',
+                'RS384', 'ES256', 'sub', 'missing-scope', 'no-openid', 'no-profile', 'no-email-scope',
+            ] as $fault) {
                 $_SESSION = $_REQUEST = [];
                 $client = new FakeAuth('fixture', 'secret', 'https://better-bracket.localhost/');
                 $client->fault = $fault;
@@ -59,6 +63,10 @@ final class SharedAuthTest extends TestCase
                 try {
                     $identity = $client->identity();
                     self::assertContains($fault, ['', 'no-email'], "Accepted $fault");
+                    // Each mock exchange rotates the signing key. A cached JWKS must miss the new ID.
+                    $keyId = $client->getIdToken()->header()->kid;
+                    self::assertNotSame($previousKeyId, $keyId);
+                    $previousKeyId = $keyId;
                     self::assertSame('player', $identity['sub']);
                     self::assertSame('Fixture Player', $identity['name']);
                     self::assertSame($fault === 'no-email' ? 'player@users.sidequest.invalid' : 'fixture@example.test', $identity['email']);

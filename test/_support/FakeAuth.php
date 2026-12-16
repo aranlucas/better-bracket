@@ -40,6 +40,28 @@ final class FakeAuth extends SharedAuth
         }
     }
 
+    public function identity(): array
+    {
+        try {
+            return parent::identity();
+        } catch (\Throwable $error) {
+            if (PHP_SAPI === 'cli-server') {
+                // Never print provider text, request parameters, claims or traces.
+                $reason = match ($error->getMessage()) {
+                    'Invalid authorization response.' => 'missing code or invalid session state',
+                    'Code verifier from session is empty' => 'missing PKCE verifier',
+                    'Session nonce not set' => 'missing session nonce',
+                    'Unable to verify signature of ID token' => 'signature verification failed',
+                    'Unable to validate ID token claims' => 'claim validation failed',
+                    'Missing required scopes.' => 'incomplete scope grant',
+                    default => $this->requestedProfile ? 'UserInfo failed' : 'code exchange or ID token failed',
+                };
+                error_log('Mock sign-in ' . $error::class . ': ' . $reason);
+            }
+            throw $error;
+        }
+    }
+
     public function fetchURL(string $url, $postBody = null, array $headers = []): CurlResponse
     {
         if ($url === 'https://auth.aranlucas.workers.dev/api/auth/jwks') {
@@ -77,11 +99,21 @@ final class FakeAuth extends SharedAuth
         }
         $ec = $this->fault === 'ES256';
         $key = $ec ? EC::createKey('secp256r1') : RSA::createKey(2048);
+        // The client caches the JWKS across requests by URI and selects keys by kid.
+        $kid = bin2hex(random_bytes(16));
         $this->keys = new Jwks();
-        $this->keys->addPublicKey(($this->fault === 'signature' ? RSA::createKey(2048) : $key)->getPublicKey(), 'test');
-        $token = $ec ? Jwt::createEcSigned($claims, $key, 'test')
-            : Jwt::createRsaSigned($claims, $this->fault === 'RS384' ? 'RS384' : 'RS256', $key, 'test');
+        $this->keys->addPublicKey(($this->fault === 'signature' ? RSA::createKey(2048) : $key)->getPublicKey(), $kid);
+        $token = $ec ? Jwt::createEcSigned($claims, $key, $kid)
+            : Jwt::createRsaSigned($claims, $this->fault === 'RS384' ? 'RS384' : 'RS256', $key, $kid);
         $response = ['access_token' => 'opaque'];
+        if ($this->fault !== 'missing-scope') {
+            $response['scope'] = match ($this->fault) {
+                'no-openid' => 'profile email',
+                'no-profile' => 'openid email',
+                'no-email-scope' => 'openid profile email_extra',
+                default => 'email openid profile',
+            };
+        }
         if ($this->fault !== 'missing') {
             $response['id_token'] = (string) $token;
         }

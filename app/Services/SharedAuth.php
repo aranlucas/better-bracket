@@ -62,6 +62,10 @@ class SharedAuth extends OpenIDConnectClient
             if (! $this->authenticate()) {
                 throw new \DomainException('Authentication failed.');
             }
+            $scope = $this->getTokenResponse()->scope ?? null;
+            if (! is_string($scope) || array_diff(['openid', 'profile', 'email'], explode(' ', $scope)) !== []) {
+                throw new \DomainException('Missing required scopes.');
+            }
             $claims = $this->getVerifiedClaims();
             if (! is_string($claims->sub) || trim($claims->sub) === '' || $claims->exp <= time()
                 || ! in_array($claims->aud, [$this->getClientID(), [$this->getClientID()]], true)) {
