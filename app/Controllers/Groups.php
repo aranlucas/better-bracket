@@ -98,11 +98,13 @@ class Groups extends BaseController
             throw PageNotFoundException::forPageNotFound('Group not found.');
         }
 
+        $isMember = $model->isMember($id, current_user_id());
+
         return view('groups/show', [
             'title'   => $group['name'],
             'group'   => $group,
-            'members' => $model->members($id),
-            'isMember' => $model->isMember($id, current_user_id()),
+            'members' => $isMember ? $model->members($id) : [],
+            'isMember' => $isMember,
         ]);
     }
 
@@ -129,20 +131,11 @@ class Groups extends BaseController
         }
 
         $user = (new UserModel())->findByEmail($email);
-        if ($user === null) {
-            session()->setFlashdata('error', 'That email is not registered yet.');
-
-            return redirect()->to('/groups/' . $id);
-        }
-
-        if ((int) $user['id'] !== $userId && ! $groupModel->isMember($id, $userId)) {
-            session()->setFlashdata('error', 'Join the group before inviting another member.');
-
-            return redirect()->to('/groups/' . $id);
-        }
-
-        if ($groupModel->isMember($id, (int) $user['id'])) {
-            session()->setFlashdata('error', 'That person is already in this group.');
+        if ($user === null
+            || ((int) $user['id'] !== $userId && ! $groupModel->isMember($id, $userId))
+            || $groupModel->isMember($id, (int) $user['id'])
+        ) {
+            session()->setFlashdata('error', 'Unable to add that member.');
 
             return redirect()->to('/groups/' . $id);
         }

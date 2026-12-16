@@ -7,9 +7,11 @@
         <a class="button button-primary" href="<?= base_url('bracket') ?>">Make picks <span aria-hidden="true">→</span></a>
     </div>
     <div class="detail-grid">
+        <?php if ($isMember): ?>
         <section class="card detail-card"><div class="section-heading"><div><div class="eyebrow">The crew</div><h2><?= count($members) ?> member<?= count($members) === 1 ? '' : 's' ?></h2></div></div>
-            <?php if ($members === []): ?><p class="muted">No members yet. You can be first.</p><?php else: ?><ul class="member-list"><?php foreach ($members as $member): ?><li><span class="avatar"><?= e(strtoupper(substr((string) ($member['first'] ?: $member['email']), 0, 1))) ?></span><span><strong><?= e(trim(($member['first'] ?? '') . ' ' . ($member['last'] ?? '')) ?: $member['email']) ?></strong><small><?= e($member['email']) ?></small></span></li><?php endforeach; ?></ul><?php endif; ?>
+            <?php if ($members === []): ?><p class="muted">No members yet. You can be first.</p><?php else: ?><ul class="member-list"><?php foreach ($members as $member): ?><li><span class="avatar"><?= e(strtoupper(substr((string) ($member['first'] ?: 'Member'), 0, 1))) ?></span><span><strong><?= e(trim(($member['first'] ?? '') . ' ' . ($member['last'] ?? '')) ?: 'Member') ?></strong></span></li><?php endforeach; ?></ul><?php endif; ?>
         </section>
+        <?php endif; ?>
         <section class="card detail-card"><div class="eyebrow"><?= $isMember ? 'Invite someone' : 'Join the group' ?></div><h2><?= $isMember ? 'Grow the crew' : 'Count me in' ?></h2><p class="muted"><?= $isMember ? 'Add a registered player by email.' : 'Join with your account, or invite yourself from this page.' ?></p>
             <form action="<?= base_url('groups/' . (int) $group['id'] . '/members') ?>" method="post" class="form-stack">
                 <?= csrf_field() ?>

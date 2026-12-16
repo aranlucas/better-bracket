@@ -23,7 +23,7 @@
             <?= csrf_field() ?>
             <div class="field">
                 <label for="login-email">Email</label>
-                <input id="login-email" name="email" type="email" value="<?= old_input('email') ?>" autocomplete="email" required>
+                <input id="login-email" name="email" type="email" value="<?= e($input['email'] ?? '') ?>" autocomplete="email" required>
             </div>
             <div class="field">
                 <label for="login-password">Password</label>
@@ -37,16 +37,16 @@
             <div class="form-grid">
                 <div class="field">
                     <label for="first">First name</label>
-                    <input id="first" name="first" type="text" value="<?= old_input('first') ?>" autocomplete="given-name" required>
+                    <input id="first" name="first" type="text" value="<?= e($input['first'] ?? '') ?>" autocomplete="given-name" required>
                 </div>
                 <div class="field">
                     <label for="last">Last name</label>
-                    <input id="last" name="last" type="text" value="<?= old_input('last') ?>" autocomplete="family-name" required>
+                    <input id="last" name="last" type="text" value="<?= e($input['last'] ?? '') ?>" autocomplete="family-name" required>
                 </div>
             </div>
             <div class="field">
                 <label for="register-email">Email</label>
-                <input id="register-email" name="email" type="email" value="<?= old_input('email') ?>" autocomplete="email" required>
+                <input id="register-email" name="email" type="email" value="<?= e($input['email'] ?? '') ?>" autocomplete="email" required>
             </div>
             <div class="field">
                 <label for="register-password">Password <span class="field-hint">8+ characters</span></label>
