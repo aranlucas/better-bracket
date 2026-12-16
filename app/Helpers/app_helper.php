@@ -19,9 +19,13 @@ if (! function_exists('is_authenticated')) {
 if (! function_exists('current_user_id')) {
     function current_user_id(): ?int
     {
-        $id = session()->get('user_id');
+        $sub = session()->get('auth_sub');
+        if (! is_string($sub) || $sub === '') {
+            return null;
+        }
+        $user = (new \App\Models\UserModel())->findBySubject($sub);
 
-        return is_numeric($id) ? (int) $id : null;
+        return $user === null ? null : (int) $user['id'];
     }
 }
 

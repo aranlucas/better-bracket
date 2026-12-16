@@ -12,10 +12,10 @@
             <?php if ($members === []): ?><p class="muted">No members yet. You can be first.</p><?php else: ?><ul class="member-list"><?php foreach ($members as $member): ?><li><span class="avatar"><?= e(strtoupper(substr((string) ($member['first'] ?: 'Member'), 0, 1))) ?></span><span><strong><?= e(trim(($member['first'] ?? '') . ' ' . ($member['last'] ?? '')) ?: 'Member') ?></strong></span></li><?php endforeach; ?></ul><?php endif; ?>
         </section>
         <?php endif; ?>
-        <section class="card detail-card"><div class="eyebrow"><?= $isMember ? 'Invite someone' : 'Join the group' ?></div><h2><?= $isMember ? 'Grow the crew' : 'Count me in' ?></h2><p class="muted"><?= $isMember ? 'Add a registered player by email.' : 'Join with your account, or invite yourself from this page.' ?></p>
+        <section class="card detail-card"><div class="eyebrow"><?= $isMember ? 'Invite someone' : 'Join the group' ?></div><h2><?= $isMember ? 'Grow the crew' : 'Count me in' ?></h2><p class="muted"><?= $isMember ? 'Ask the player for the member number on their profile.' : 'Join with your account.' ?></p>
             <form action="<?= base_url('groups/' . (int) $group['id'] . '/members') ?>" method="post" class="form-stack">
                 <?= csrf_field() ?>
-                <?php if ($isMember): ?><div class="field"><label for="member-email">Member email</label><input id="member-email" name="email" type="email" autocomplete="email" placeholder="friend@example.com" required></div><?php endif; ?>
+                <?php if ($isMember): ?><div class="field"><label for="member-id">Member number</label><input id="member-id" name="member_id" type="number" min="1" required></div><?php endif; ?>
                 <button class="button button-secondary" type="submit"><?= $isMember ? 'Add member' : 'Join group' ?> <span aria-hidden="true">→</span></button>
             </form>
         </section>

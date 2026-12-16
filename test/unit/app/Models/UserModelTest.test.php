@@ -10,29 +10,28 @@ use Config\Database;
 
 final class UserModelTest extends CIUnitTestCase
 {
-    public function testLegacyLoginUpgradesPasswordAndRejectsIncorrectCredentials(): void
+    public function testOnlyExplicitBindingsUnlockOriginalAccounts(): void
     {
-        $db = Database::connect([
-            'DBDriver' => 'SQLite3', 'database' => ':memory:', 'DBPrefix' => '', 'DBDebug' => false,
-        ], false);
-        try {
-            $db->query('CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT, password TEXT)');
-            $legacy = hash('sha256', 'member@example.com' . 'secret-password');
-            $db->table('users')->insert(['id' => 1, 'email' => 'member@example.com', 'password' => $legacy]);
-            $model = new UserModel($db);
-
-            self::assertNull($model->authenticate('member@example.com', 'incorrect'));
-            self::assertSame($legacy, $model->find(1)['password']);
-            self::assertSame(['id' => 1, 'email' => 'member@example.com'], $model->authenticate(' MEMBER@example.com ', 'secret-password'));
-            $upgraded = $model->find(1)['password'];
-            self::assertTrue(password_verify('secret-password', $upgraded));
-            self::assertFalse(password_needs_rehash($upgraded, PASSWORD_DEFAULT));
-
-            self::assertNull($model->authenticate('member@example.com', 'incorrect'));
-            self::assertNotNull($model->authenticate('member@example.com', 'secret-password'));
-            self::assertSame($upgraded, $model->find(1)['password']);
-        } finally {
-            $db->close();
+        $db = Database::connect(['DBDriver' => 'SQLite3', 'database' => ':memory:', 'DBPrefix' => ''], false);
+        $db->query('CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT, auth_sub TEXT UNIQUE)');
+        $db->query("INSERT INTO users VALUES (1, 'one@example.test', NULL), (2, 'two@example.test', 'taken')");
+        $model = new UserModel($db);
+        $rows = [['id' => 1, 'sub' => 'Player']];
+        $model->bindSubjects($rows);
+        self::assertNull($model->findBySubject('Player'));
+        foreach ([[2, 'other'], [3, 'other'], [1, 'taken'], [2, 'Player']] as [$id, $sub]) {
+            try {
+                $model->bindSubjects([...$rows, compact('id', 'sub')], true);
+                self::fail('Conflicting batch accepted');
+            } catch (\DomainException) {
+                self::assertNull($model->findBySubject('Player'));
+            }
         }
+        $model->bindSubjects($rows, true);
+        $model->bindSubjects($rows, true);
+        self::assertSame(1, (int) $model->findBySubject('Player')['id']);
+        self::assertNull($model->findBySubject('player'));
+        self::assertNull($model->findBySubject('one@example.test'));
+        $db->close();
     }
 }

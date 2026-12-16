@@ -2,19 +2,51 @@
 
 Better Bracket is a CodeIgniter 4 tournament bracket and group manager, originally built as a CIS 4301 project. It supports accounts, groups, picks and historical game browsing. See the [roadmap](ROADMAP.md) for the proposed tournament lifecycle and scoring work. [MIT license](LICENSE).
 
+## Invite-only sign-in
+
+Public registration and local passwords are gone. Each player needs both a shared Sidequest account and a Better Bracket membership. An existing shared account alone grants no access.
+
+1. On [Auth's operator page](https://auth.aranlucas.workers.dev/account/operator), use **Create client** for Better Bracket. Choose a confidential web client with client secret basic authentication, authorization code, PKCE S256 and scopes `openid profile email`. For local development and Compose register `https://better-bracket.localhost/api/auth/callback/sidequest`. For a worktree or future deployment use a separate client with the exact HTTPS origin followed by `/api/auth/callback/sidequest`. No production domain is known. Leave post-logout URLs blank. Sign-out ends the local session only.
+2. Set `SIDEQUEST_CLIENT_ID` and `SIDEQUEST_CLIENT_SECRET` in the server environment or private local `.env`. Set `app.baseURL` to the registered origin with a trailing slash. Portless supplies its origin automatically. Compose reads `BRACKET_BASE_URL`. Use HTTPS even locally because the session cookie is Secure, HttpOnly and SameSite=Lax.
+3. For every returning or new member without a shared account, run `pnpm run create-user member@example.test "Member Name"` from the shared auth checkout with `D1_ACCOUNT_ID`, `D1_DATABASE_ID` and `D1_API_TOKEN` set for that Auth instance. Omit `--admin`. Store the one-time password output securely and give it only to that member. Verify the person's identity and obtain their immutable Auth user ID (`sub`) from Auth's user record.
+4. Follow the local mapping steps below. Neither names nor email addresses grant membership. Once invited, players can join groups themselves. Group members can add a player by the member number shown on that player's profile.
+
+## Preserve accounts and invite players
+
+Back up the database before migration. Work on a local development database with no remote connection or tunnel. Run `php spark migrate --all` to add unique, nullable `users.auth_sub` and **permanently drop password hashes**. Recovery requires the backup. Existing local IDs, profiles, groups and picks stay in place. Existing sessions require a fresh sign-in.
+
+For a returning player, confirm their existing numeric `users.id`. For a new player only, create a local profile using their details and record the returned ID.
+
+```sql
+WITH member AS (
+  INSERT INTO users(email) VALUES ('member@example.test') RETURNING id
+)
+INSERT INTO users_profile(user_id, first, last)
+SELECT id, 'Member', 'Name' FROM member RETURNING user_id;
+```
+
+Keep a private JSON file outside the checkout, for example `[{"id":42,"sub":"shared-user-id"}]`. Verify each pair with the member. From the host, point the development database configuration at local PostgreSQL on loopback. For Compose, use a local copy of the data with a loopback connection for this step.
+
+```sh
+php spark auth:map /private/path/members.json
+php spark auth:map /private/path/members.json --apply
+```
+
+The first command only validates. Missing IDs, duplicate entries and conflicting bindings block the batch. Repeating an applied mapping is safe. An unmapped row cannot sign in. These commands are for local development only. Never run them against a remote or production database.
+
 ## Run with Docker
 
 ```sh
 docker compose up --build
 ```
 
-Open [http://localhost:8080](http://localhost:8080). Compose initializes PostgreSQL 18 from [db.sql](db.sql) when its data volume is empty and runs migrations before starting the app.
+Proxy https://better-bracket.localhost to http://localhost:8080 with a trusted local TLS certificate. Compose initializes PostgreSQL 18 from [db.sql](db.sql) when its data volume is empty and runs migrations before starting the app.
 
 Changing `db.sql` does not update an existing database. To reinitialize disposable local data, stop the stack, remove its `better-bracket-db` volume and start it again. This discards all accounts, groups and picks in that volume.
 
 ## Run locally
 
-Requires PHP 8.5.12+, Composer 2.10+, PostgreSQL, and PHP extensions `intl`, `mbstring`, `pgsql` and `pdo_pgsql`. Use the Node.js version in [.node-version](.node-version) and the pnpm version in [package.json](package.json).
+Requires PHP 8.5.12+, Composer 2.10+, PostgreSQL, and PHP extensions `curl`, `intl`, `mbstring`, `pgsql` and `pdo_pgsql`. Use the Node.js version in [.node-version](.node-version) and the pnpm version in [package.json](package.json).
 
 ```sh
 cp .env.example .env
@@ -50,6 +82,6 @@ Install development dependencies first. PHP tests also require `sqlite3` and use
 
 ## Deployment
 
-Serve only `public/`; do not expose `app/`, `writable/`, or `vendor/`. Set `CI_ENVIRONMENT=production`, replace the example encryption key with a strong secret, set `cookie.secure = true` behind HTTPS, and install dependencies with `composer install --no-dev --optimize-autoloader`. The Compose stack uses development settings and credentials.
+Serve only `public/`; do not expose `app/`, `writable/`, or `vendor/`. Set `CI_ENVIRONMENT=production`, replace the example encryption key with a strong secret, serve over HTTPS, and install dependencies with `composer install --no-dev --optimize-autoloader`. The Compose stack uses development settings and credentials.
 
 Use `/health/live` for process health. `/health/ready` runs a database query and returns HTTP 503 when the connection fails; it does not verify that migrations or seed data are complete.

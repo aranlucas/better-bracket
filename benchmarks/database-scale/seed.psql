@@ -1,6 +1,6 @@
 -- Parameters: -v roots=5000 -v children=5 (1000x breadth).
 SET search_path TO scale_bench,public;
-INSERT INTO users(email,password,date_joined) SELECT 'u'||i||'@example.invalid','synthetic',TIMESTAMP '2026-10-01' FROM generate_series(1,(:roots * :children)) i;
+INSERT INTO users(email,date_joined) SELECT 'u'||i||'@example.invalid',TIMESTAMP '2026-10-01' FROM generate_series(1,(:roots * :children)) i;
  INSERT INTO users_profile(user_id,first,last) SELECT id,'First '||id,'Last '||id FROM users;
  INSERT INTO groups(name,date_created) SELECT 'Group '||i,TIMESTAMP '2026-10-01'-i*interval '1 minute' FROM generate_series(1,:roots) i;
  INSERT INTO groups_profile(group_id,description) SELECT id,'Group description' FROM groups;

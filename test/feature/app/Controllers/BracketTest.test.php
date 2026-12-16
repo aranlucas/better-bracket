@@ -15,6 +15,8 @@ final class BracketTest extends CIUnitTestCase
     public function testLateFormCannotReplaceAcceptedPicks(): void
     {
         $db = db_connect();
+        $db->query('CREATE TABLE test_users (id INTEGER, auth_sub TEXT)');
+        $db->query("INSERT INTO test_users VALUES (1, 'one')");
         $db->query('CREATE TABLE test_user_groups (user_id INTEGER, group_id INTEGER)');
         $db->query('CREATE TABLE test_groups (id INTEGER, name TEXT, date_created TEXT)');
         $db->query('CREATE TABLE test_groups_profile (group_id INTEGER, description TEXT, caption TEXT)');
@@ -29,7 +31,7 @@ final class BracketTest extends CIUnitTestCase
         try {
             $_ENV['BRACKET_LOCK_AT'] = '2030-03-20T12:00:00Z';
             Time::setTestNow('2030-03-20 11:59:59', 'UTC');
-            $this->withSession(['user_id' => 1]);
+            $this->withSession(['auth_sub' => 'one']);
             $stale = ['group_id' => '1', 'picks' => '{"1-1-1-2":16}'];
             $path = [
                 '1-1-1-2' => 16, '1-2-1-1' => 16, '1-3-1-1' => 16, '1-4-1-1' => 16,
