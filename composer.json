@@ -25,14 +25,12 @@
         }
     },
     "config": {
+        "audit": {
+            "abandoned": "fail",
+            "block-abandoned": true
+        },
         "optimize-autoloader": true,
         "platform-check": true,
-        "policy": {
-            "abandoned": {
-                "audit": "fail",
-                "block": true
-            }
-        },
         "preferred-install": "dist",
         "sort-packages": true
     },
