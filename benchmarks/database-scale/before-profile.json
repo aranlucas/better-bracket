@@ -1,7 +1,10 @@
 {
   "name": "better-bracket",
   "path": ".",
-  "evidence": ["app/Database/Migrations/2026-08-31-214600_CreateApplicationSchema.php", "db.sql"],
+  "evidence": [
+    "app/Database/Migrations/2026-08-31-214600_CreateApplicationSchema.php",
+    "db.sql"
+  ],
   "ddl": [
     {
       "source": "app/Database/Migrations/2026-08-31-214600_CreateApplicationSchema.php:14",
@@ -109,7 +112,12 @@
   ],
   "executable_queries": [],
   "query_errors": [],
-  "tables": ["users_profile", "groups_profile", "user_groups", "scores"],
+  "tables": [
+    "users_profile",
+    "groups_profile",
+    "user_groups",
+    "scores"
+  ],
   "selected_ddl": [
     {
       "source": "app/Database/Migrations/2026-08-31-214600_CreateApplicationSchema.php:14",
