@@ -48,6 +48,7 @@ jobs:
           node-version-file: .node-version
           install: false
           cache: true
+          save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
