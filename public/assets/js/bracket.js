@@ -203,7 +203,7 @@
         return result.data;
       })
       .catch(function (error) {
-        if (status) {
+        if (status && (activeGroup === submittedGroup || form.hidden)) {
           status.textContent = error.message;
         }
       });
