@@ -62,6 +62,13 @@ export const postgres = defineService({
 
       yield {
         app,
+        libpq: {
+          PGHOST: container.getHost(),
+          PGPORT: String(container.getPort()),
+          PGDATABASE: container.getDatabase(),
+          PGUSER: container.getUsername(),
+          PGPASSWORD: container.getPassword(),
+        },
         query,
       };
     } finally {
