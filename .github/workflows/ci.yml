@@ -80,14 +80,11 @@ jobs:
               mirrors = ["mirror.gcr.io"]
 
       - parallel:
-          - name: PHP checks
+          - name: PHP checks and JavaScript tests
             run: composer check
 
           - name: JavaScript lint
             run: pnpm run lint
-
-          - name: JavaScript tests
-            run: pnpm test
 
           - name: Build container
             uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
