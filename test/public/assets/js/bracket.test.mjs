@@ -320,6 +320,20 @@ test("the next save checks the confirmed submission even if editing continued", 
   assert.deepEqual(page.expected(), { "1-1-1-1": 1 });
 });
 
+test("a failed save in another group leaves the current status and both drafts intact", async () => {
+  const page = browser({ ok: false, error: "Membership required." }, { 2: { "1-1-1-1": 1 } });
+  page.click("1-1-1-2");
+  page.submit();
+  page.selectGroup("2");
+  await setImmediate();
+
+  assert.equal(page.status.textContent, "Saved picks loaded.");
+  assert.equal(page.button("1-1-1-1").ariaPressed, "true");
+  page.selectGroup("1");
+  assert.equal(page.status.textContent, "Unsaved picks.");
+  assert.equal(page.button("1-1-1-2").ariaPressed, "true");
+});
+
 test("a conflict preserves the draft and cannot silently overwrite on retry", async () => {
   const page = browser(
     { ok: false, conflict: true, error: "Reload to review newer picks." },
@@ -350,6 +364,24 @@ test("an expired tab gets reload guidance while membership errors stay specific"
   await setImmediate();
 
   assert.equal(removed.status.textContent, "Membership required.");
+});
+
+test("a tournament lock still applies after switching groups during a save", async () => {
+  const page = browser({
+    ok: false,
+    locked: true,
+    error: "Picks are locked.",
+    saved: { 2: { "1-1-1-1": 1 } },
+  });
+
+  page.click("1-1-1-2");
+  page.submit();
+  page.selectGroup("2");
+  await setImmediate();
+
+  assert.equal(page.status.textContent, "Picks are locked.");
+  assert.equal(page.button("1-1-1-1").ariaPressed, "true");
+  assert.equal(page.button("1-1-1-1").disabled, true);
 });
 
 test("a rejected first save leaves no selection on the locked board", async () => {
