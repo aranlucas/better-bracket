@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Models\UserModel;
-use App\Services\SharedAuth;
 use CodeIgniter\HTTP\ResponseInterface;
+use Config\Services;
 
 class Auth extends BaseController
 {
@@ -19,11 +19,7 @@ class Auth extends BaseController
     {
         session();
         try {
-            $client = new SharedAuth(
-                (string) env('SIDEQUEST_CLIENT_ID'),
-                (string) env('SIDEQUEST_CLIENT_SECRET'),
-                config('App')->baseURL,
-            );
+            $client = Services::sharedAuth();
         } catch (\InvalidArgumentException $error) {
             return $this->response->setStatusCode(503)->setBody($error->getMessage());
         }

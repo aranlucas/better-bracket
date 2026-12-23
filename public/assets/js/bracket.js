@@ -7,6 +7,20 @@
     return;
   }
 
+  const lock = document.querySelector("#bracket-lock");
+
+  if (lock) {
+    lock.textContent = new Date(lock.dateTime).toLocaleString(undefined, {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZoneName: "short",
+    });
+  }
+
   const group = document.querySelector("#bracket-group");
   const saved = JSON.parse(document.querySelector("#bracket-saved").textContent);
   const drafts = new Map();

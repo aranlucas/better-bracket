@@ -10,7 +10,7 @@ import { resolve } from "node:path";
 
 import { setImmediate } from "node:timers/promises";
 
-import { test } from "vitest";
+import { onTestFinished, test, vi } from "vitest";
 
 import vm from "node:vm";
 
@@ -121,7 +121,7 @@ test("reversed selection order still clears all invalid descendants", () => {
 
 // A small DOM adapter built from the actual PHP-rendered buttons. It intentionally
 // has no seed element on champion, matching the production view contract.
-function browser(response, saved = {}) {
+function browser(response, saved = {}, options = {}) {
   const result = response ?? { ok: true, message: "Picks saved." };
 
   const buttons = [
@@ -163,8 +163,11 @@ function browser(response, saved = {}) {
   };
 
   const status = { textContent: "" };
+  const [, dateTime, fallback] = html.match(/id="bracket-lock" datetime="([^"]+)">(.*?)<\/time>/);
+  const lock = { dateTime, textContent: fallback };
 
   const ids = {
+    "bracket-lock": options.lock === false ? null : lock,
     "bracket-form": form,
     "bracket-receipt": { hidden: true },
     "bracket-status": status,
@@ -190,9 +193,9 @@ function browser(response, saved = {}) {
       querySelectorAll: (selector) =>
         selector === ".team-choice, .champion-choice" ? buttons : [],
     },
-    fetch(url, options) {
-      expected = JSON.parse(options.body.get("expected"));
-      submitted = JSON.parse(options.body.get("picks"));
+    fetch(url, request) {
+      expected = JSON.parse(request.body.get("expected"));
+      submitted = JSON.parse(request.body.get("picks"));
 
       return Promise.resolve({
         ok: result.ok,
@@ -206,6 +209,7 @@ function browser(response, saved = {}) {
   vm.runInNewContext(readFileSync(resolve(root, "public/assets/js/bracket.js"), "utf8"), context);
 
   return {
+    lock,
     status,
     form,
     selectGroup(value) {
@@ -414,4 +418,23 @@ test("a late save keeps the rejection visible and offers the submitted picks", a
   assert.equal(page.status.textContent, "Picks are locked.");
   assert.equal(page.form.hidden, true);
   assert.equal(page.receipt.hidden, false);
+});
+
+test("the lock deadline is shown in the viewer's timezone, including the local date", () => {
+  onTestFinished(() => {
+    vi.unstubAllEnvs();
+  });
+
+  // 12:00 UTC on March 20 is 08:00 the same day in New York and 01:00 the next day in Auckland.
+  vi.stubEnv("TZ", "America/New_York");
+  assert.match(browser().lock.textContent, /\b20\b.*\b0?8:00/);
+
+  vi.stubEnv("TZ", "Pacific/Auckland");
+  assert.match(browser().lock.textContent, /\b21\b.*\b0?1:00/);
+});
+
+test("picks still work when no lock deadline is set", () => {
+  const page = browser(undefined, {}, { lock: false });
+  page.click("1-1-1-2");
+  assert.deepEqual(page.submit(), { "1-1-1-2": 16 });
 });

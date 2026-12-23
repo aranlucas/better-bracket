@@ -66,19 +66,20 @@ The seeder skips import when any teams already exist; it does not repair partial
 
 ## Lock tournament picks
 
-Set `BRACKET_LOCK_AT` in the app environment to a UTC deadline such as `2030-03-20T12:00:00Z`. At that instant all groups become read-only. Each member can see their last saved picks for each current group at `/bracket`, including partial brackets. There is no separate final submission step.
+Set `BRACKET_LOCK_AT` in the app environment to a UTC deadline such as `2030-03-20T12:00:00Z`. Until then `/bracket` shows the deadline in each viewer's timezone. At that instant all groups become read-only. Each member can see their last saved picks for each current group at `/bracket`, including partial brackets. There is no separate final submission step.
 
 An unset or blank deadline keeps editing open. An invalid timestamp locks editing and logs an error. Removing the deadline or moving it into the future allows members to replace their saved picks again.
 
 ## Checks
 
 ```sh
+pnpm exec e2e-web install chromium # once
 composer check
-pnpm run lint
-pnpm run format:check
 ```
 
-Install development dependencies first. PHP tests also require `sqlite3` and use an isolated in-memory database. `composer check` includes the JavaScript tests and strict Composer validation.
+Install development dependencies first and start Docker. `composer check` runs PHP syntax, PHPStan, PHPUnit, Vitest, the JavaScript linter, the format check, the browser journey and strict Composer validation. PHPUnit also requires `sqlite3` and uses an isolated in-memory database.
+
+The browser journey (`composer test:e2e`) starts a disposable PostgreSQL container on a free port, migrates and seeds it, maps one fictional player and serves the app on another free port. It ignores `.env` and removes the container afterwards. It signs in through an offline provider that only [test/e2e/app.php](test/e2e/app.php) can select. Without Docker, run the other scripts in [composer.json](composer.json) individually.
 
 ## Deployment
 

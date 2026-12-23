@@ -11,7 +11,7 @@ final class BracketConcurrencyTest extends CIUnitTestCase
     public function testReplacementWaitsForMembershipLockAndReplacesConcurrentPicks(): void
     {
         if (! getenv('PGHOST')) {
-            self::markTestSkipped('Requires the disposable PostgreSQL CI service.');
+            self::markTestSkipped('Requires PostgreSQL. Run composer test:e2e.');
         }
 
         $db = pg_connect('host=' . getenv('PGHOST') . ' dbname=' . getenv('PGDATABASE') . ' user=' . getenv('PGUSER') . ' password=' . getenv('PGPASSWORD'), PGSQL_CONNECT_FORCE_NEW);

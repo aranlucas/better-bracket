@@ -24,7 +24,8 @@ class Bracket extends BaseController
         }
 
         $bracket = new BracketModel();
-        if ($this->locked()) {
+        $lockAt = $this->lockAt();
+        if ($this->locked($lockAt)) {
             $receipts = [];
             foreach ($bracket->acceptedPicks($userId) as $pick) {
                 $receipts[$pick['group_id']][] = $pick;
@@ -42,6 +43,7 @@ class Bracket extends BaseController
             'teams'  => array_column($teams, null, 'id'),
             'saved' => $bracket->savedSelections($userId),
             'definition' => BracketService::definition($teams),
+            'lockAt' => $lockAt,
         ]);
     }
 
@@ -52,7 +54,7 @@ class Bracket extends BaseController
             return $this->json(['ok' => false, 'error' => 'Please sign in again.'], 401);
         }
 
-        if ($this->locked()) {
+        if ($this->locked($this->lockAt())) {
             return $this->json([
                 'ok' => false,
                 'locked' => true,
@@ -123,11 +125,16 @@ class Bracket extends BaseController
         ]);
     }
 
-    private function locked(): bool
+    private function locked(?DateTimeImmutable $lockAt): bool
+    {
+        return $lockAt !== null && Time::now() >= $lockAt;
+    }
+
+    private function lockAt(): ?DateTimeImmutable
     {
         $deadline = env('BRACKET_LOCK_AT', '');
         if ($deadline === '') {
-            return false;
+            return null;
         }
 
         $format = 'Y-m-d\TH:i:s\Z';
@@ -135,10 +142,10 @@ class Bracket extends BaseController
         if (! $lock || $lock->format($format) !== $deadline) {
             log_message('error', 'Invalid BRACKET_LOCK_AT. Picks are locked until corrected.');
 
-            return true;
+            return new DateTimeImmutable('@0'); // Already passed, so picks stay locked.
         }
 
-        return Time::now() >= $lock;
+        return $lock;
     }
 
     /** @param array<string, mixed> $data */
