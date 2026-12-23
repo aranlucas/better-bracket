@@ -25,6 +25,8 @@ test("sign in, create a group, save and correct picks, then sign out and in", as
   await expect(screen.getByRole("heading", groupName)).toBeVisible();
   await expect(screen.getByRole("heading", "1 member")).toBeVisible();
   await app.open("/bracket");
+  // The configured UTC deadline falls on the previous day in the browser's timezone.
+  await expect(browser.locator("#bracket-lock")).toContainText("December 31, 2098");
   await screen.getByLabel("Save picks to").selectOption({ label: groupName });
   await browser.locator('[data-slot="1-1-1-1"]').tap();
 

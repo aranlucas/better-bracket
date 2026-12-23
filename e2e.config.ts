@@ -8,7 +8,7 @@ export default defineConfig({
   targets: [
     {
       name: "chromium",
-      engine: web(),
+      engine: web({ locale: "en-US", timezoneId: "America/New_York" }),
       app: {
         url: "http://127.0.0.1:0",
         command: {
@@ -16,6 +16,7 @@ export default defineConfig({
           args: ["-S", "127.0.0.1:{port}", "-t", "public", "test/e2e/app.php"],
           env: ({ services }) => ({
             ...services.postgres.app,
+            BRACKET_LOCK_AT: "2099-01-01T00:00:00Z",
             app_baseURL: "http://127.0.0.1:{port}/",
           }),
           startupTimeout: 15_000,
