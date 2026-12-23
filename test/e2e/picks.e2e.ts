@@ -1,7 +1,6 @@
-import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
+import { test } from "./fixtures.ts";
 
 // Contract: actual browser submissions must persist, rejected mutations must
 // preserve data, and a corrected retry and logout must use the rotated CSRF token.
@@ -9,6 +8,7 @@ test("sign in, create a group, save and correct picks, then sign out and in", as
   app,
   screen,
   browser,
+  services,
 }) => {
   const groupName = `Audit crew ${randomUUID()}`;
   await app.open("/login");
@@ -37,9 +37,15 @@ test("sign in, create a group, save and correct picks, then sign out and in", as
     expect(response.status).toBe(status);
   }
 
+  // Inspect persistence independently of the HTTP success message.
+  const savedTeams = () =>
+    services.postgres.query(
+      "SELECT p.team_id FROM picks p JOIN users u ON u.id=p.user_id WHERE u.auth_sub='player' ORDER BY p.team_id",
+    );
+
   await save(200);
   await expect(screen.getByRole("status")).toHaveText("Picks saved.");
-  expect(savedTeams()).toBe("1");
+  expect(await savedTeams()).toBe("1");
 
   await browser.route("**/bracket/picks", async (route) => {
     const body = new URLSearchParams(route.request.postData);
@@ -48,12 +54,12 @@ test("sign in, create a group, save and correct picks, then sign out and in", as
   });
   await save(422);
   await expect(screen.getByRole("status")).toContainText("opening-round pick");
-  expect(savedTeams()).toBe("1");
+  expect(await savedTeams()).toBe("1");
   await browser.unrouteAll();
   await browser.locator('[data-slot="1-1-1-2"]').tap();
   await save(200);
   await expect(screen.getByRole("status")).toHaveText("Picks saved.");
-  expect(savedTeams()).toBe("16");
+  expect(await savedTeams()).toBe("16");
 
   // Preserve the public JSON contract, including controlled malformed-body errors.
   await browser.route("**/bracket/picks", async (route) => {
@@ -77,7 +83,7 @@ test("sign in, create a group, save and correct picks, then sign out and in", as
   });
   await save(422);
   await expect(screen.getByRole("status")).toContainText("valid JSON");
-  expect(savedTeams()).toBe("16");
+  expect(await savedTeams()).toBe("16");
   await browser.unrouteAll();
   await save(200);
   await expect(screen.getByRole("status")).toHaveText("Picks saved.");
@@ -87,16 +93,3 @@ test("sign in, create a group, save and correct picks, then sign out and in", as
   await screen.getByRole("link", "Sign in with Sidequest").tap();
   await expect(browser).toHaveURL("/dashboard");
 });
-
-function savedTeams() {
-  // Inspect persistence independently of the HTTP success message.
-  return execFileSync(
-    "psql",
-    [
-      "-At",
-      "-c",
-      `SELECT p.team_id FROM picks p JOIN users u ON u.id=p.user_id WHERE u.auth_sub='player' ORDER BY p.team_id`,
-    ],
-    { encoding: "utf8" },
-  ).trim();
-}

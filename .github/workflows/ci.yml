@@ -19,29 +19,10 @@ jobs:
     if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    services:
-      postgres:
-        image: mirror.gcr.io/library/postgres:18-alpine
-        env:
-          POSTGRES_DB: better_bracket
-          POSTGRES_USER: better_bracket
-          POSTGRES_PASSWORD: ci-only-password
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U better_bracket"
-          --health-interval 5s --health-timeout 5s --health-retries 12
     env:
-      CI_ENVIRONMENT: development
-      app_baseURL: http://127.0.0.1:8080/
-      database_default_hostname: 127.0.0.1
-      database_default_username: better_bracket
-      database_default_password: ci-only-password
-      database_default_database: better_bracket
-      PGHOST: 127.0.0.1
-      PGUSER: better_bracket
-      PGPASSWORD: ci-only-password
-      PGDATABASE: better_bracket
       E2E_TELEMETRY_DISABLED: "1"
+      # The runner is disposable, so skip pulling the Testcontainers cleanup image.
+      TESTCONTAINERS_RYUK_DISABLED: "true"
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -71,6 +52,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
 
+      - name: Install Chromium
+        run: pnpm exec e2e-web install chromium --with-deps
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
@@ -80,11 +64,8 @@ jobs:
               mirrors = ["mirror.gcr.io"]
 
       - parallel:
-          - name: PHP checks and JavaScript tests
+          - name: All checks, including the PostgreSQL and browser journey
             run: composer check
-
-          - name: JavaScript lint
-            run: pnpm run lint
 
           - name: Build container
             uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -98,28 +79,6 @@ jobs:
               # PRs only restore; pushes and manual runs populate the layer cache.
               cache-from: type=gha,scope=better-bracket
               cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,scope=better-bracket,mode=max,timeout=2m,ignore-error=true' || '' }}
-
-          - name: Initialize disposable browser fixtures
-            run: |
-              php spark migrate --all
-              php spark db:seed TournamentSeeder
-              pnpm exec e2e-web install chromium --with-deps
-
-      - name: Browser account and picks regression
-        run: |
-          psql -v ON_ERROR_STOP=1 -c "INSERT INTO users(email) VALUES ('player@example.test')"
-          echo '[{"id":1,"sub":"player"}]' > "$RUNNER_TEMP/member.json"
-          php spark auth:map "$RUNNER_TEMP/member.json"
-          php spark auth:map "$RUNNER_TEMP/member.json" --apply
-          # Substitute the offline provider only in the disposable checkout after the image build.
-          sed -i 's/use App\\Services\\SharedAuth;/use Tests\\Support\\FakeAuth as SharedAuth;/' app/Controllers/Auth.php
-          grep -q 'FakeAuth as SharedAuth' app/Controllers/Auth.php
-          # Spark serves plain HTTP on loopback. Only this post-build browser fixture
-          # may send cookies over HTTP. PHPUnit checks the unmodified cookie policy.
-          test "$app_baseURL" = "http://127.0.0.1:8080/"
-          sed -i 's/$this->secure = true;/$this->secure = false;/' app/Config/Cookie.php
-          grep -Fq '$this->secure = false;' app/Config/Cookie.php
-          pnpm exec e2e run
 
       - name: Upload browser and PHP evidence
         if: ${{ !cancelled() }}

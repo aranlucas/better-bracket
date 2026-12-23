@@ -25,3 +25,10 @@ Before hand-writing general-purpose code, use a well-maintained library: activel
 - Protect observable contracts through behavior-preserving refactors.
 - Keep temporary development scaffolding separate from checks you intend to maintain.
 - Never delete or weaken a failing test just to make the suite pass.
+
+## Verify locally
+
+- Run `composer check`. It covers everything CI checks except the Docker image build (`pnpm run build`), and takes about 20 seconds once the images are pulled.
+- It needs PHP 8.5 (the locked CodeIgniter does not run on 8.6), Docker running, and Chromium installed once with `pnpm exec e2e-web install chromium`.
+- `composer test:e2e` runs only the PostgreSQL and browser part. It starts and removes its own database, uses free ports and ignores `.env`.
+- Not covered: real Sidequest sign-in, HTTPS cookies in a browser, and browsers other than Chromium.

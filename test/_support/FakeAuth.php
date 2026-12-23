@@ -17,15 +17,6 @@ final class FakeAuth extends SharedAuth
     public bool $requestedProfile = false;
     private Jwks $keys;
 
-    public function __construct(string $id, string $secret, string $baseURL)
-    {
-        if (PHP_SAPI === 'cli-server' && $baseURL === 'http://127.0.0.1:8080/') {
-            parent::__construct('fixture', 'secret', 'https://app.test/');
-            return;
-        }
-        parent::__construct($id, $secret, $baseURL);
-    }
-
     protected function commitSession(): void
     {
         // CodeIgniter writes the session at request shutdown.

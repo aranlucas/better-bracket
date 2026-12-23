@@ -1,0 +1,5 @@
+# Testcontainers works without these optional native and postinstall builds.
+allowBuilds:
+  cpu-features: false
+  protobufjs: false
+  ssh2: false

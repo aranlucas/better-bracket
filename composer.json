@@ -40,11 +40,18 @@
             "@analyse",
             "@test",
             "@test:browser",
+            "npm run lint",
+            "npm run format:check",
+            "@test:e2e",
             "@composer validate --strict"
         ],
         "analyse": "phpstan analyse --memory-limit=512M",
         "test": "phpunit --testdox",
         "lint": "find app public test -type f -name '*.php' -exec php -l {} +",
-        "test:browser": "npm run test:js"
+        "test:browser": "npm run test:js",
+        "test:e2e": [
+            "Composer\\Config::disableProcessTimeout",
+            "npm run test:e2e"
+        ]
     }
 }
