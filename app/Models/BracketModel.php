@@ -83,16 +83,13 @@ class BracketModel extends Model
                 'user_id'  => $userId,
             ])->delete();
 
-            foreach ($picks as $pick) {
-                $this->db->table('picks')->insert([
-                    'user_id' => $userId,
-                    'group_id' => $groupId,
-                    'team_id' => $pick['team_id'],
-                    'region'  => $pick['region'],
-                    'round'   => $pick['round'],
-                    'game'    => $pick['game'],
-                    'team'    => $pick['team'],
-                ]);
+            // One statement for the whole bracket. insertBatch() rejects an empty list,
+            // which is a valid save that clears every pick.
+            if ($picks !== []) {
+                $this->db->table('picks')->insertBatch(array_map(
+                    static fn (array $pick): array => ['user_id' => $userId, 'group_id' => $groupId] + $pick,
+                    $picks,
+                ));
             }
 
             if (! $this->db->transStatus()) {
