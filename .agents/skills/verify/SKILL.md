@@ -5,92 +5,71 @@ description: Verify Better Bracket by running the app on PHP 8.5 and PostgreSQL 
 
 # Verify better-bracket
 
-`composer check` covers the suites. This drives the site a player uses, with the repository's offline sign-in (`test/e2e/app.php`). Docker supplies PHP, because the locked CodeIgniter does not run on PHP 8.6. No secrets. Run everything from the repository root in one shell.
+`composer check` covers the suites. This drives the site a player uses, with the repository's offline sign-in (`test/e2e/app.php`). It needs Docker, Node 26, `openssl`, `lsof` and Google Chrome, and no secrets. Do not use `pnpm dev` here: it reads your `.env`. PHP runs in a container, so the app takes a free loopback port instead of a Portless name.
 
 ## Launch
 
-Port 4501 must be free, and no `bb-verify` containers may exist. The checkout is mounted, so an edit shows on the next request.
+Run every block from the repository root, in one shell (zsh or bash). Each run has its own containers, port, empty database and browser, so runs can share a machine. The app shares the database container's network, so that container holds the port. The source is mounted read-only: an edit shows on the next request, and the app writes nothing into the checkout.
 
 ```sh
-OUT=$(mktemp -d); PG=$(openssl rand -hex 16)
-docker build -q -t better-bracket:verify . && docker network create bb-verify
-docker run -d --name bb-verify-db --network bb-verify -e POSTGRES_PASSWORD=$PG postgres:18-alpine
-php85() { docker run --network bb-verify -v "$PWD":/var/www/html -e CI_ENVIRONMENT=development -e app_baseURL=http://127.0.0.1:4501/ -e database_default_hostname=bb-verify-db -e database_default_port=5432 -e database_default_database=postgres -e database_default_username=postgres -e database_default_password=$PG "$@"; }
-sql() { docker exec bb-verify-db psql -h 127.0.0.1 -U postgres -qAtc "$1"; }
-serve() { docker rm -f bb-verify-app >/dev/null 2>&1; php85 -d --name bb-verify-app -p 127.0.0.1:4501:4501 -e BRACKET_LOCK_AT="$1" better-bracket:verify php -S 0.0.0.0:4501 -t public test/e2e/app.php >/dev/null; curl -s -w ' %{http_code}\n' --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:4501/health/ready; }
-php85 --rm better-bracket:verify composer install --no-interaction --no-progress 2>&1 | tail -1
-until sql 'select 1'; do sleep 1; done
-php85 --rm better-bracket:verify sh -c 'php test/e2e/app.php migrate --all && php test/e2e/app.php db:seed TournamentSeeder' | tail -3
-sql "INSERT INTO users(email, auth_sub) VALUES ('player@example.test','player'), ('friend@example.test','friend'), ('unmapped@example.test',NULL); INSERT INTO groups(name) VALUES ('Strangers')"
-serve 2099-01-01T00:00:00Z
-pw() { (cd "$OUT" && npx -y @playwright/cli@latest -s=better-bracket "$@"); }
-quiet() { pw "$@" | grep -A3 '^### Error'; }
-says() { pw --raw eval "document.querySelector('$1').innerText"; }
-picks() { sql "SELECT string_agg(region||'-'||round||'-'||game||'-'||team||'='||team_id, ' ' ORDER BY round, team_id) FROM picks"; }
+RUN=$(mktemp -d); EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d)}; mkdir -p "$EVIDENCE" "$RUN/home" "$RUN/session"
+ID=bb-verify-$(openssl rand -hex 4); PG=$(openssl rand -hex 16); MOUNT=$PWD; PORT=
+baked() { (cd "$MOUNT" && shasum Dockerfile composer.json composer.lock); }
+sql() { docker exec "$ID-db" psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -qAtc "$1"; }
+until_ok() { for _ in $(seq 90); do "$@" > /dev/null 2>&1 && return 0; sleep 1; done; echo "timed out: $*" >&2; return 1; }
+php85() { local lock=$1 name=$2; shift 2; docker run --name "$name" --network "container:$ID-db" -v "$MOUNT/app":/var/www/html/app:ro -v "$MOUNT/public":/var/www/html/public:ro -v "$MOUNT/test":/var/www/html/test:ro -v "$MOUNT/db.sql":/var/www/html/db.sql:ro -v "$RUN/session":/var/www/html/writable/session --no-healthcheck -e CI_ENVIRONMENT=development -e app_baseURL="$URL/" -e BRACKET_LOCK_AT="$lock" -e database_default_hostname=127.0.0.1 -e database_default_port=5432 -e database_default_database=postgres -e database_default_username=postgres -e database_default_password="$PG" "$@"; }
+serve() { rm -f "$RUN/ready"; docker rm -f "$ID-app" > /dev/null 2>&1; php85 "$1" "$ID-app" -d "$ID" sh -c 'composer dump-autoload --dev --quiet && exec php -S 0.0.0.0:8080 -t public test/e2e/app.php' > /dev/null && until_ok curl -sf "$URL/health/ready"; }
+launch() {
+  baked > "$RUN/baked" && docker build -q -t "$ID" . && docker pull -q postgres:18-alpine || return 1
+  PORT=$(node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'); URL=http://127.0.0.1:$PORT
+  docker run -d --name "$ID-db" -p "127.0.0.1:$PORT:8080" -e POSTGRES_PASSWORD="$PG" postgres:18-alpine > /dev/null && until_ok sql 'select 1' || return 1
+  php85 '' "$ID-seed" --rm "$ID" sh -c 'composer dump-autoload --dev --quiet && php test/e2e/app.php migrate --all && php test/e2e/app.php db:seed TournamentSeeder' || return 1
+  sql "INSERT INTO users(email, auth_sub) VALUES ('player@example.test','player'), ('friend@example.test','friend'), ('unmapped@example.test',NULL); INSERT INTO groups(name) VALUES ('Strangers')" && serve 2099-01-01T00:00:00Z
+}
+launch > "$EVIDENCE/launch.log" 2>&1 < /dev/null && echo "serving $URL" || { echo 'STOP: launch failed' >&2; tail -20 "$EVIDENCE/launch.log"; }
 ```
 
-Ready when `/health/ready` answers `200`.
+The seed is the tournament, player 1 (you), player 2 (`friend`), player 3 (no shared account) and group 1 (`Strangers`, without you).
+
+## Doctor
+
+It changes nothing in the app. It exits non-zero when any check fails, and `pw` refuses to run until it has passed. Run it again after every `serve` and whenever something looks wrong.
+
+```sh
+check() { local what=$1; shift; if "$@" > /dev/null 2>&1; then echo "ok    $what"; else echo "FAIL  $what"; BAD=1; fi; }
+loopback() { [ "$(lsof -nP -iTCP:"$PORT" -sTCP:LISTEN -Fn | grep '^n' | sort -u)" = "n127.0.0.1:$PORT" ]; }
+ours() { local mark=$RANDOM$RANDOM; curl -sf -o /dev/null "$URL/favicon.ico?mark=$mark" && until_ok sh -c "docker logs $ID-app 2>&1 | grep -q mark=$mark"; }
+source_is() { [ "$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/var/www/html/app"}}{{.Source}}{{end}}{{end}}' "$ID-app")" = "$PWD/app" ]; }
+unchanged() { baked | cmp - "$RUN/baked"; }
+migrated() { [ "$(sql 'SELECT count(*) FROM migrations')" -eq "$(find app/Database/Migrations -name '*.php' | wc -l)" ]; }
+teams() { [ "$(sql 'SELECT count(*) FROM teams')" = 64 ]; }
+doctor() { BAD=0; rm -f "$RUN/ready"; check 'port answers on loopback only' loopback; check 'the port reaches this container' ours; check 'it serves this checkout' source_is; check 'Dockerfile and Composer files match the image' unchanged; check 'database is ready' curl -sf "$URL/health/ready"; check 'every migration ran' migrated; check '64 teams are loaded' teams; [ "$BAD" = 0 ] && touch "$RUN/ready"; }
+pw() { [ -f "$RUN/ready" ] || { echo 'refused: run doctor first' >&2; return 1; }; (cd "$EVIDENCE" && HOME="$RUN/home" npx -y @playwright/cli@0.1.27 -s="$ID" "$@"); }
+quiet() { local out; out=$(pw "$@") || { echo "$out"; return 1; }; ! grep -A3 '^### Error' <<< "$out"; }
+says() { pw --raw eval "document.querySelector('$1')?.innerText"; }
+doctor && pw open "$URL/login" | head -1
+```
 
 ## Drive
 
-1. Sign in, create a group, pick a winner through two rounds, save. Expect `Picks saved.`, and team 1 in rounds 1 and 2 in the database.
+Follow the [feature map](features/README.md) in order. For a narrow change, drive the features it touches and their preconditions. `quiet` prints only errors, so silence is success.
 
-   ```sh
-   pw open http://127.0.0.1:4501/login
-   quiet click "getByRole('link', { name: 'Sign in with Sidequest' })"
-   quiet goto http://127.0.0.1:4501/groups/new
-   quiet fill "getByLabel('Group name')" "<b>Crew</b> & co"; quiet click "getByRole('button', { name: 'Create group' })"; says h1
-   quiet goto http://127.0.0.1:4501/bracket; quiet select "#bracket-group" "2"
-   quiet click '[data-slot="1-1-1-1"]'; quiet click '[data-slot="1-2-1-1"]'
-   quiet click "getByRole('button', { name: 'Save picks' })"; sleep 1; says '#bracket-status'; picks
-   pw screenshot --full-page --filename=bracket.png
-   ```
+## Evidence
 
-2. Switching the opening winner must clear the round it no longer reaches. Expect one pick, team 16, still there after a reload.
-
-   ```sh
-   quiet click '[data-slot="1-1-1-2"]'; quiet click "getByRole('button', { name: 'Save picks' })"; sleep 1; picks
-   quiet reload; quiet select "#bracket-group" "2"; says '#bracket-status'; says '.team-choice.is-selected'
-   ```
-
-3. Attack the save route from the signed-in page. Expect `422` (no feeder), `422` (both sides of one game), `403` (another group), `409` (stale draft), then a `403` for a missing CSRF token, with `picks` unchanged.
-
-   ```sh
-   save() { pw --raw eval "fetch('/bracket/picks', { method: 'POST', headers: { 'content-type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content }, body: JSON.stringify($1) }).then(async (r) => { const b = await r.json(); document.querySelector('meta[name=csrf-token]').content = b.csrfHash ?? ''; return r.status + ' ' + (b.error ?? b.message) })"; }
-   save '{ group_id: 2, picks: { "1-2-1-1": 1 } }'
-   save '{ group_id: 2, picks: { "1-1-1-1": 1, "1-1-1-2": 16 } }'
-   save '{ group_id: 1, picks: { "1-1-1-1": 1 } }'
-   save '{ group_id: 2, picks: { "1-1-1-1": 1 }, expected: {} }'
-   pw --raw eval "fetch('/bracket/picks', { method: 'POST' }).then((r) => r.status)"; picks
-   ```
-
-4. Members. A stranger's group hides its roster. Adding user 2 works; user 3 has no shared account and user 99 does not exist, so both are refused.
-
-   ```sh
-   quiet goto http://127.0.0.1:4501/groups/1; says main
-   for id in 2 3 99; do quiet goto http://127.0.0.1:4501/groups/2; quiet fill "getByLabel('Member number')" $id; quiet click "getByRole('button', { name: 'Add member' })"; says '.flash, .alert, [role=status], [role=alert]'; done
-   sql "SELECT user_id FROM user_groups WHERE group_id=2 ORDER BY 1"
-   ```
-
-5. The deadline passes while a draft is open. Expect `Picks are locked. Your changes were not saved.`, unchanged picks, and a receipt that lists only the saved winner. A malformed deadline must lock too.
-
-   ```sh
-   quiet goto http://127.0.0.1:4501/bracket; quiet select "#bracket-group" "2"; quiet click '[data-slot="1-1-2-1"]'
-   serve 2020-01-01T00:00:00Z; quiet click "getByRole('button', { name: 'Save picks' })"; sleep 1; says '#bracket-status'; picks
-   quiet goto http://127.0.0.1:4501/bracket; says main; pw screenshot --filename=receipt.png
-   serve tomorrow; quiet reload; says h1
-   ```
-
-Real Sidequest sign-in and HTTPS cookies stay unverified: the offline provider and plain HTTP replace them. Apache is not in the path; `docker compose up` runs it.
+`$EVIDENCE` holds the logs and screenshots, outside the repository. Open every screenshot. Check the saved rows with `sql` too: a page can look right when nothing was saved.
 
 ## Clean up
 
-```sh
-pw close; docker rm -fv bb-verify-app bb-verify-db; docker network rm bb-verify; docker image rm better-bracket:verify
-```
+This works when the app has already died. It removes only what this run named.
 
-Screenshots stay in `$OUT`.
+```sh
+docker logs "$ID-app" > "$EVIDENCE/app.log" 2>&1; touch "$RUN/ready"; pw close
+docker rm -fv "$ID-app" "$ID-seed" "$ID-db" 2> /dev/null; docker image rm "$ID" > /dev/null
+docker ps -a --filter "name=$ID" | grep "$ID" || echo 'containers gone'
+[ -z "$PORT" ] || lsof -nP -iTCP:"$PORT" -sTCP:LISTEN || echo "port $PORT free"
+rm -rf "${RUN:?}"; git status --short; ls "$EVIDENCE" && echo "evidence: $EVIDENCE"
+```
 
 ## Report
 
-List the journeys driven, the values printed, and the screenshot paths. Say that sign-in was the offline provider. If launch failed, quote `docker logs bb-verify-app`.
+List the features driven, the values printed and the screenshot paths. Say that sign-in was the offline provider over plain HTTP. Not covered: real Sidequest sign-in, HTTPS cookies, and Apache with its `.htaccess` (`docker compose up` runs it). If launch failed, quote `launch.log`.
