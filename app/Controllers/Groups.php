@@ -59,7 +59,10 @@ class Groups extends BaseController
         ];
 
         if (! $this->validateData($data, [
-            'name'        => 'required|min_length[2]|max_length[125]',
+            'name'        => [
+                'rules'  => 'required|min_length[2]|max_length[125]|is_unique[groups.name]',
+                'errors' => ['is_unique' => 'Another group already has that name. Choose a different one.'],
+            ],
             'description' => 'permit_empty|max_length[2000]',
             'caption'     => 'permit_empty|max_length[125]',
         ])) {
