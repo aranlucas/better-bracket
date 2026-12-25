@@ -12,7 +12,7 @@ description: Verify Better Bracket by running the app on PHP 8.5 and PostgreSQL 
 Run every block from the repository root, in one shell (zsh or bash). Each run has its own containers, port, empty database and browser, so runs can share a machine. The app shares the database container's network, so that container holds the port. The source is mounted read-only: an edit shows on the next request, and the app writes nothing into the checkout.
 
 ```sh
-RUN=$(mktemp -d); EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d)}; mkdir -p "$EVIDENCE" "$RUN/home" "$RUN/session"
+RUN=$(mktemp -d) && : > "$RUN/.verify-run" || RUN=; EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d)}; mkdir -p "$EVIDENCE" "$RUN/home" "$RUN/session"
 ID=bb-verify-$(openssl rand -hex 4); PG=$(openssl rand -hex 16); MOUNT=$PWD; PORT=
 baked() { (cd "$MOUNT" && shasum Dockerfile composer.json composer.lock); }
 db() { docker exec "$ID-db" psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -qAtc "$1"; }
@@ -73,7 +73,7 @@ cleanup() {
 }
 [ -z "$ID" ] || cleanup
 [ -z "$PORT" ] || lsof -nP -iTCP:"$PORT" -sTCP:LISTEN || echo "port $PORT free"
-rm -rf "${RUN:?}"; git status --short; ls "$EVIDENCE" && echo "evidence: $EVIDENCE"
+[ -f "${RUN:?}/.verify-run" ] && rm -rf "$RUN"; git status --short; ls "$EVIDENCE" && echo "evidence: $EVIDENCE"
 ```
 
 ## Report
