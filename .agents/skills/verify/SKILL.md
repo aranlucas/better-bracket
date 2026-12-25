@@ -15,16 +15,19 @@ Run every block from the repository root, in one shell (zsh or bash). Each run h
 RUN=$(mktemp -d); EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d)}; mkdir -p "$EVIDENCE" "$RUN/home" "$RUN/session"
 ID=bb-verify-$(openssl rand -hex 4); PG=$(openssl rand -hex 16); MOUNT=$PWD; PORT=
 baked() { (cd "$MOUNT" && shasum Dockerfile composer.json composer.lock); }
-sql() { docker exec "$ID-db" psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -qAtc "$1"; }
+db() { docker exec "$ID-db" psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -qAtc "$1"; }
+ready() { [ -f "$RUN/ready" ] || { echo 'refused: run doctor first' >&2; return 1; }; }
+sql() { ready && db "$1"; }
 until_ok() { for _ in $(seq 90); do "$@" > /dev/null 2>&1 && return 0; sleep 1; done; echo "timed out: $*" >&2; return 1; }
 php85() { local lock=$1 name=$2; shift 2; docker run --name "$name" --network "container:$ID-db" -v "$MOUNT/app":/var/www/html/app:ro -v "$MOUNT/public":/var/www/html/public:ro -v "$MOUNT/test":/var/www/html/test:ro -v "$MOUNT/db.sql":/var/www/html/db.sql:ro -v "$RUN/session":/var/www/html/writable/session --no-healthcheck -e CI_ENVIRONMENT=development -e app_baseURL="$URL/" -e BRACKET_LOCK_AT="$lock" -e database_default_hostname=127.0.0.1 -e database_default_port=5432 -e database_default_database=postgres -e database_default_username=postgres -e database_default_password="$PG" "$@"; }
-serve() { rm -f "$RUN/ready"; docker rm -f "$ID-app" > /dev/null 2>&1; php85 "$1" "$ID-app" -d "$ID" sh -c 'composer dump-autoload --dev --quiet && exec php -S 0.0.0.0:8080 -t public test/e2e/app.php' > /dev/null && until_ok curl -sf "$URL/health/ready"; }
+start() { rm -f "$RUN/ready"; docker rm -f "$ID-app" > /dev/null 2>&1; php85 "$1" "$ID-app" -d "$ID" sh -c 'composer dump-autoload --dev --quiet && exec php -S 0.0.0.0:8080 -t public test/e2e/app.php' > /dev/null && until_ok curl -sf "$URL/health/ready"; }
+serve() { ready && start "$1"; }
 launch() {
   baked > "$RUN/baked" && docker build -q -t "$ID" . && docker pull -q postgres:18-alpine || return 1
   PORT=$(node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'); URL=http://127.0.0.1:$PORT
-  docker run -d --name "$ID-db" -p "127.0.0.1:$PORT:8080" -e POSTGRES_PASSWORD="$PG" postgres:18-alpine > /dev/null && until_ok sql 'select 1' || return 1
+  docker run -d --name "$ID-db" -p "127.0.0.1:$PORT:8080" -e POSTGRES_PASSWORD="$PG" postgres:18-alpine > /dev/null && until_ok db 'select 1' || return 1
   php85 '' "$ID-seed" --rm "$ID" sh -c 'composer dump-autoload --dev --quiet && php test/e2e/app.php migrate --all && php test/e2e/app.php db:seed TournamentSeeder' || return 1
-  sql "INSERT INTO users(email, auth_sub) VALUES ('player@example.test','player'), ('friend@example.test','friend'), ('unmapped@example.test',NULL); INSERT INTO groups(name) VALUES ('Strangers')" && serve 2099-01-01T00:00:00Z
+  db "INSERT INTO users(email, auth_sub) VALUES ('player@example.test','player'), ('friend@example.test','friend'), ('unmapped@example.test',NULL); INSERT INTO groups(name) VALUES ('Strangers')" && start 2099-01-01T00:00:00Z
 }
 launch > "$EVIDENCE/launch.log" 2>&1 < /dev/null && echo "serving $URL" || { echo 'STOP: launch failed' >&2; tail -20 "$EVIDENCE/launch.log"; }
 ```
@@ -33,7 +36,7 @@ The seed is the tournament, player 1 (you), player 2 (`friend`), player 3 (no sh
 
 ## Doctor
 
-It changes nothing in the app. It exits non-zero when any check fails, and `pw` refuses to run until it has passed. Run it again after every `serve` and whenever something looks wrong.
+It changes nothing in the app. It exits non-zero when any check fails, and `pw`, `sql` and `serve` refuse to run until it has passed. Run it again after every `serve` and whenever something looks wrong.
 
 ```sh
 check() { local what=$1; shift; if "$@" > /dev/null 2>&1; then echo "ok    $what"; else echo "FAIL  $what"; BAD=1; fi; }
@@ -41,10 +44,10 @@ loopback() { [ "$(lsof -nP -iTCP:"$PORT" -sTCP:LISTEN -Fn | grep '^n' | sort -u)
 ours() { local mark=$RANDOM$RANDOM; curl -sf -o /dev/null "$URL/favicon.ico?mark=$mark" && until_ok sh -c "docker logs $ID-app 2>&1 | grep -q mark=$mark"; }
 source_is() { [ "$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/var/www/html/app"}}{{.Source}}{{end}}{{end}}' "$ID-app")" = "$PWD/app" ]; }
 unchanged() { baked | cmp - "$RUN/baked"; }
-migrated() { [ "$(sql 'SELECT count(*) FROM migrations')" -eq "$(find app/Database/Migrations -name '*.php' | wc -l)" ]; }
-teams() { [ "$(sql 'SELECT count(*) FROM teams')" = 64 ]; }
+migrated() { [ "$(db 'SELECT count(*) FROM migrations')" -eq "$(find app/Database/Migrations -name '*.php' | wc -l)" ]; }
+teams() { [ "$(db 'SELECT count(*) FROM teams')" = 64 ]; }
 doctor() { BAD=0; rm -f "$RUN/ready"; check 'port answers on loopback only' loopback; check 'the port reaches this container' ours; check 'it serves this checkout' source_is; check 'Dockerfile and Composer files match the image' unchanged; check 'database is ready' curl -sf "$URL/health/ready"; check 'every migration ran' migrated; check '64 teams are loaded' teams; [ "$BAD" = 0 ] && touch "$RUN/ready"; }
-pw() { [ -f "$RUN/ready" ] || { echo 'refused: run doctor first' >&2; return 1; }; (cd "$EVIDENCE" && HOME="$RUN/home" npx -y @playwright/cli@0.1.27 -s="$ID" "$@"); }
+pw() { ready && (cd "$EVIDENCE" && HOME="$RUN/home" npx -y @playwright/cli@0.1.27 -s="$ID" "$@"); }
 quiet() { local out; out=$(pw "$@") || { echo "$out"; return 1; }; ! grep -A3 '^### Error' <<< "$out"; }
 says() { pw --raw eval "document.querySelector('$1')?.innerText"; }
 doctor && pw open "$URL/login" | head -1
@@ -63,9 +66,12 @@ Follow the [feature map](features/README.md) in order. For a narrow change, driv
 This works when the app has already died. It removes only what this run named.
 
 ```sh
-docker logs "$ID-app" > "$EVIDENCE/app.log" 2>&1; touch "$RUN/ready"; pw close
-docker rm -fv "$ID-app" "$ID-seed" "$ID-db" 2> /dev/null; docker image rm "$ID" > /dev/null
-docker ps -a --filter "name=$ID" | grep "$ID" || echo 'containers gone'
+cleanup() {
+  docker logs "$ID-app" > "$EVIDENCE/app.log" 2>&1; touch "$RUN/ready"; pw close
+  docker rm -fv "$ID-app" "$ID-seed" "$ID-db" 2> /dev/null; docker image rm "$ID" > /dev/null
+  docker ps -a --filter "name=$ID" | grep "$ID" || echo 'containers gone'
+}
+[ -z "$ID" ] || cleanup
 [ -z "$PORT" ] || lsof -nP -iTCP:"$PORT" -sTCP:LISTEN || echo "port $PORT free"
 rm -rf "${RUN:?}"; git status --short; ls "$EVIDENCE" && echo "evidence: $EVIDENCE"
 ```
