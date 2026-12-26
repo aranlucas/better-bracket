@@ -8,6 +8,7 @@ use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\FeatureTestTrait;
+use PHPUnit\Framework\Attributes\TestWith;
 
 final class GroupsTest extends CIUnitTestCase
 {
@@ -42,6 +43,34 @@ final class GroupsTest extends CIUnitTestCase
 
         self::assertSame('Another group already has that name. Choose a different one.', session()->getFlashdata('error'));
         self::assertSame(1, $this->db->table('groups')->countAllResults());
+    }
+
+    #[TestWith(['name'])]
+    #[TestWith(['description'])]
+    public function testArrayInputReturnsToTheFormWithoutCreatingAGroup(string $field): void
+    {
+        $input = ['name' => 'Office', 'description' => 'Friends & family'];
+        $input[$field] = ['x'];
+        $this->withSession(['auth_sub' => 'one', '_ci_previous_url' => site_url('groups/new')])
+            ->post('/groups', $input + [csrf_token() => csrf_hash()])
+            ->assertRedirectTo('/groups/new');
+
+        self::assertSame(1, $this->db->table('groups')->countAllResults());
+        self::assertSame(0, $this->db->table('groups_profile')->countAllResults());
+        self::assertSame(1, $this->db->table('user_groups')->countAllResults());
+
+        $form = $this->withSession()->get('/groups/new');
+        $form->assertStatus(200);
+        $form->assertSee("The {$field} field must be text.");
+        $form->assertSeeInField('name', $field === 'name' ? '' : 'Office');
+        $page = \Dom\HTMLDocument::createFromString($form->getBody(), LIBXML_NOERROR);
+        self::assertSame($field === 'description' ? '' : 'Friends & family', $page->getElementById('description')->textContent);
+
+        $this->withSession()->post('/groups', [
+            csrf_token() => csrf_hash(), 'name' => ' Office ', 'description' => ' Friends & family ',
+        ])->assertRedirectTo('/groups/2');
+        self::assertSame('Office', $this->db->table('groups')->where('id', 2)->get()->getRow()->name);
+        self::assertSame('Friends & family', $this->db->table('groups_profile')->where('group_id', 2)->get()->getRow()->description);
     }
 
     public function testAnUnusedGroupNameIsAccepted(): void

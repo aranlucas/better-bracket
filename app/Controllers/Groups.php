@@ -52,19 +52,20 @@ class Groups extends BaseController
             return redirect()->to('/login');
         }
 
-        $data = [
-            'name'        => trim((string) $this->request->getPost('name')),
-            'description' => trim((string) $this->request->getPost('description')),
-            'caption'     => trim((string) $this->request->getPost('caption')),
-        ];
+        $data = [];
+        foreach (['name', 'description', 'caption'] as $field) {
+            $value = $this->request->getPost($field) ?? '';
+            $data[$field] = is_string($value) ? trim($value) : $value;
+        }
 
+        $textErrors = ['is_string' => 'The {field} field must be text.'];
         if (! $this->validateData($data, [
-            'name'        => [
-                'rules'  => 'required|min_length[2]|max_length[125]|is_unique[groups.name]',
-                'errors' => ['is_unique' => 'Another group already has that name. Choose a different one.'],
+            'name' => [
+                'rules'  => 'is_string|required|min_length[2]|max_length[125]|is_unique[groups.name]',
+                'errors' => $textErrors + ['is_unique' => 'Another group already has that name. Choose a different one.'],
             ],
-            'description' => 'permit_empty|max_length[2000]',
-            'caption'     => 'permit_empty|max_length[125]',
+            'description' => ['rules' => 'is_string|max_length[2000]', 'errors' => $textErrors],
+            'caption'     => ['rules' => 'is_string|max_length[125]', 'errors' => $textErrors],
         ])) {
             session()->setFlashdata('error', implode(' ', $this->validator->getErrors()));
 

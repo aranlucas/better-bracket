@@ -32,6 +32,8 @@ if (! function_exists('current_user_id')) {
 if (! function_exists('old_input')) {
     function old_input(string $key, string $default = ''): string
     {
-        return e(old($key, $default));
+        $value = old($key, $default, false);
+
+        return e(is_string($value) ? $value : $default);
     }
 }
