@@ -12,7 +12,9 @@ $description = $description ?? 'Build, share, and follow tournament brackets wit
     <meta name="description" content="<?= e($description) ?>">
     <meta name="csrf-token" content="<?= e(csrf_hash()) ?>">
     <title><?= e($title) ?> · Better Bracket</title>
-    <link rel="icon" href="<?= base_url('favicon.ico') ?>">
+    <link rel="icon" href="<?= base_url('favicon.ico') ?>" sizes="16x16 32x32 48x48">
+    <link rel="icon" type="image/svg+xml" href="<?= base_url('favicon.svg') ?>">
+    <link rel="apple-touch-icon" href="<?= base_url('apple-touch-icon.png') ?>">
     <link rel="stylesheet" href="<?= base_url('assets/css/app.css') ?>">
 </head>
 <body>

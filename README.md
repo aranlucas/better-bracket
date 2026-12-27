@@ -1,6 +1,8 @@
 # Better Bracket
 
-A CodeIgniter 4 tournament bracket and group manager, originally built as a CIS 4301 project. [MIT license](LICENSE).
+Build a tournament bracket and follow picks with your group. Better Bracket started as a CIS 4301 project and runs on CodeIgniter 4 and PostgreSQL. [MIT license](LICENSE).
+
+![A gold trophy between two sides of a tournament bracket on green felt.](docs/images/cover.jpg)
 
 ## Run locally
 
@@ -23,7 +25,7 @@ Or run `docker compose up --build` and proxy https://better-bracket.localhost to
 
 Sign-in is invite-only: a player needs a shared Sidequest account and a mapped Better Bracket membership.
 
-1. On [Auth's operator page](https://auth.aranlucas.workers.dev/account/operator), create a confidential web client per environment: client secret basic, authorization code, PKCE S256, scopes `openid profile email`, and callback `<exact HTTPS origin>/api/auth/callback/sidequest`. Leave post-logout URLs blank.
+1. On [Auth's operator page](https://auth.lucasarango.space/account/operator), create a confidential web client per environment: client secret basic, authorization code, PKCE S256, scopes `openid profile email`, and callback `<exact HTTPS origin>/api/auth/callback/sidequest`. Leave post-logout URLs blank.
 2. Set `SIDEQUEST_CLIENT_ID` and `SIDEQUEST_CLIENT_SECRET`, and set `app.baseURL` to that origin with a trailing slash (Compose reads `BRACKET_BASE_URL`; Portless supplies its own). HTTPS is required even locally because the session cookie is Secure.
 3. For a member without a shared account, run `pnpm run create-user member@example.test "Member Name"` in the auth repo with `D1_ACCOUNT_ID`, `D1_DATABASE_ID` and `D1_API_TOKEN` set. Omit `--admin`. Give the one-time password only to that member.
 4. Find the member's `users.id` (for a new player, insert `users` and `users_profile` rows first). Verify their identity and Auth user ID (`sub`), and list the pairs in a private JSON file outside the checkout: `[{"id":42,"sub":"shared-user-id"}]`. The first command only validates:
