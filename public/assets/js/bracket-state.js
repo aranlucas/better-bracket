@@ -21,8 +21,25 @@
     return null;
   }
 
+  function restorePicks(definition, picks) {
+    const next = { ...picks };
+
+    // Each game feeds one later slot. If both sides were saved, let the player decide.
+    for (const { feeders } of Object.values(definition)) {
+      const winners = feeders.filter((slot) => next[slot]);
+
+      if (winners.length > 1) {
+        for (const winner of winners) {
+          delete next[winner];
+        }
+      }
+    }
+
+    return pruneInvalidPaths(definition, next);
+  }
+
   function chooseWinner(definition, picks, slot) {
-    const next = Object.assign({}, picks);
+    const next = { ...picks };
     const entry = definition[slot];
     const team = teamFor(definition, picks, slot);
 
@@ -43,13 +60,17 @@
 
     next[slot] = team;
 
+    return pruneInvalidPaths(definition, next);
+  }
+
+  function pruneInvalidPaths(definition, next) {
     let changed;
 
     do {
       changed = false;
 
       for (const selected of Object.keys(next)) {
-        if (teamFor(definition, next, selected) !== next[selected]) {
+        if (!next[selected] || teamFor(definition, next, selected) !== next[selected]) {
           delete next[selected];
           changed = true;
         }
@@ -59,7 +80,7 @@
     return next;
   }
 
-  const state = { teamFor: teamFor, chooseWinner: chooseWinner };
+  const state = { teamFor, chooseWinner, restorePicks };
 
   if (typeof module !== "undefined" && module.exports) {
     module.exports = state;

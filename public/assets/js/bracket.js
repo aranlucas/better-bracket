@@ -100,12 +100,28 @@
   }
 
   function showGroup() {
+    // Keep the server snapshot intact for the next save's conflict check.
+    const confirmed = saved[activeGroup];
+    let repaired = false;
+
+    if (picks === confirmed) {
+      const restored = state.restorePicks(definition, confirmed);
+      repaired = Object.keys(restored).length < Object.keys(confirmed).length;
+
+      if (repaired) {
+        picks = restored;
+      }
+    }
+
     render();
 
     if (status) {
-      if (picks === saved[activeGroup]) {
+      if (repaired) {
+        status.textContent =
+          "Invalid picks were removed from this draft. Review your bracket before saving.";
+      } else if (picks === confirmed) {
         status.textContent = "Saved picks loaded.";
-      } else if (Object.keys(picks).length) {
+      } else if (confirmed || Object.keys(picks).length) {
         status.textContent = "Unsaved picks.";
       } else {
         status.textContent = activeGroup
@@ -193,7 +209,7 @@
         }
 
         if (result.data.locked) {
-          picks = result.data.saved[activeGroup] ?? {};
+          picks = state.restorePicks(definition, result.data.saved[activeGroup] ?? {});
           render();
           group.disabled = true;
           form.hidden = true;
