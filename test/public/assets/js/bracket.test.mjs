@@ -302,6 +302,39 @@ test("reopening and editing a group retains its confirmed path and isolates grou
   assert.deepEqual(page.submit(), { ...saved, "3-1-1-1": 33 });
 });
 
+test("a corrected opener invalidates a saved champion without changing the conflict check", async () => {
+  const stale = choose([...path, "3-1-1-1"]);
+  delete stale["1-1-1-1"];
+  stale["1-1-1-2"] = 16;
+  const page = browser(undefined, { 1: stale });
+
+  assert.equal(page.button("1-2-1-1").dataset.teamId, "16");
+  assert.equal(page.button("champion").disabled, true);
+  assert.match(page.status.textContent, /Review/);
+  const repaired = page.submit();
+  assert.deepEqual(repaired, { "1-1-1-2": 16, "3-1-1-1": 33 });
+  assert.equal(validate(repaired).length, 2);
+  assert.deepEqual(page.expected(), stale);
+
+  await setImmediate();
+  page.submit();
+  assert.deepEqual(page.expected(), repaired);
+});
+
+test("switching to a group with two saved winners leaves the game undecided", () => {
+  const stale = { ...choose(path), "1-1-1-2": 16, "4-5-1-1": 49 };
+  const page = browser(undefined, { 2: stale });
+  page.selectGroup("2");
+
+  assert.equal(page.button("1-1-1-1").ariaPressed, "false");
+  assert.equal(page.button("1-1-1-2").ariaPressed, "false");
+  assert.equal(page.button("1-2-1-1").disabled, true);
+  assert.equal(page.button("champion").disabled, true);
+  assert.match(page.status.textContent, /Review/);
+  assert.deepEqual(page.submit(), {});
+  assert.deepEqual(page.expected(), stale);
+});
+
 test("picks made before choosing a group only follow the first empty group", () => {
   const page = browser();
   page.selectGroup("");
@@ -375,7 +408,7 @@ test("a tournament lock still applies after switching groups during a save", asy
     ok: false,
     locked: true,
     error: "Picks are locked.",
-    saved: { 2: { "1-1-1-1": 1 } },
+    saved: { 2: { "1-1-1-1": 1, "3-5-1-1": 1, champion: 1 } },
   });
 
   page.click("1-1-1-2");
@@ -386,6 +419,7 @@ test("a tournament lock still applies after switching groups during a save", asy
   assert.equal(page.status.textContent, "Picks are locked.");
   assert.equal(page.button("1-1-1-1").ariaPressed, "true");
   assert.equal(page.button("1-1-1-1").disabled, true);
+  assert.equal(page.button("champion").dataset.teamId, "");
 });
 
 test("a rejected first save leaves no selection on the locked board", async () => {
