@@ -23,9 +23,6 @@ class Profile extends BaseController
             return redirect()->to('/login');
         }
 
-        return view('profile/index', [
-            'title'   => 'Your profile',
-            'profile' => $profile,
-        ]);
+        return view('profile/index', ['profile' => $profile]);
     }
 }

@@ -18,10 +18,7 @@ class Groups extends BaseController
             return redirect()->to('/login');
         }
 
-        return view('groups/index', [
-            'title'  => 'My groups',
-            'groups' => (new GroupModel())->forUser($userId),
-        ]);
+        return view('groups/index', ['groups' => (new GroupModel())->forUser($userId)]);
     }
 
     public function all(): string|ResponseInterface
@@ -30,10 +27,7 @@ class Groups extends BaseController
             return redirect()->to('/login');
         }
 
-        return view('groups/all', [
-            'title'  => 'All groups',
-            'groups' => (new GroupModel())->all(),
-        ]);
+        return view('groups/all', ['groups' => (new GroupModel())->all()]);
     }
 
     public function createForm(): string|ResponseInterface
@@ -42,7 +36,7 @@ class Groups extends BaseController
             return redirect()->to('/login');
         }
 
-        return view('groups/create', ['title' => 'Create a group']);
+        return view('groups/create');
     }
 
     public function create(): ResponseInterface
@@ -92,7 +86,8 @@ class Groups extends BaseController
 
     public function show(int $id): string|ResponseInterface
     {
-        if (current_user_id() === null) {
+        $userId = current_user_id();
+        if ($userId === null) {
             return redirect()->to('/login');
         }
 
@@ -102,10 +97,9 @@ class Groups extends BaseController
             throw PageNotFoundException::forPageNotFound('Group not found.');
         }
 
-        $isMember = $model->isMember($id, current_user_id());
+        $isMember = $model->isMember($id, $userId);
 
         return view('groups/show', [
-            'title'   => $group['name'],
             'group'   => $group,
             'members' => $isMember ? $model->members($id) : [],
             'isMember' => $isMember,
