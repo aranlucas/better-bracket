@@ -1,11 +1,13 @@
-<?php declare(strict_types=1); ?>
+<?php declare(strict_types=1);
+$authenticated = is_authenticated();
+?>
 <header class="site-header">
     <div class="container nav-wrap">
-        <a class="brand" href="<?= base_url(is_authenticated() ? 'dashboard' : 'login') ?>" aria-label="Better Bracket home">
+        <a class="brand" href="<?= base_url($authenticated ? 'dashboard' : 'login') ?>" aria-label="Better Bracket home">
             <span class="brand-mark">BB</span>
             <span>Better Bracket</span>
         </a>
-        <?php if (is_authenticated()): ?>
+        <?php if ($authenticated): ?>
             <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav">
                 <span class="sr-only">Toggle navigation</span>
                 <span></span><span></span><span></span>

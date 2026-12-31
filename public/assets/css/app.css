@@ -431,31 +431,9 @@ h3 {
 .auth-card {
   padding: clamp(24px, 5vw, 35px);
 }
-.auth-card-heading {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  margin-bottom: 25px;
-}
-.auth-card-heading h2 {
-  margin-bottom: 0;
-}
-.status-dot {
-  width: 10px;
-  height: 10px;
-  margin-top: 9px;
-  border-radius: 50%;
-  background: var(--yellow);
-  box-shadow: 0 0 0 5px #fff7db;
-}
 .form-stack {
   display: grid;
   gap: 16px;
-}
-.form-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
 }
 .field {
   display: grid;
@@ -495,22 +473,6 @@ h3 {
   border-color: #65ae96;
   background: white;
   box-shadow: 0 0 0 4px rgba(101, 174, 150, 0.14);
-}
-.form-divider {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  margin: 24px 0 17px;
-  color: var(--muted);
-  font-size: 0.78rem;
-  font-weight: 700;
-}
-.form-divider::before,
-.form-divider::after {
-  height: 1px;
-  flex: 1;
-  background: var(--line);
-  content: "";
 }
 .form-card {
   display: grid;

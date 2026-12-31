@@ -15,9 +15,6 @@ class Games extends BaseController
             return redirect()->to('/login');
         }
 
-        return view('games/index', [
-            'title' => 'Past games',
-            'games' => (new GameModel())->pastGames(),
-        ]);
+        return view('games/index', ['games' => (new GameModel())->pastGames()]);
     }
 }

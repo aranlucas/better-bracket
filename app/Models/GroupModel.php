@@ -43,7 +43,7 @@ class GroupModel extends Model
     public function findWithProfile(int $id): ?array
     {
         $group = $this->db->table('groups g')
-            ->select('g.id, g.name, g.date_created, gp.description, gp.caption, gp.picturelocation')
+            ->select('g.id, g.name, g.date_created, gp.description, gp.caption')
             ->join('groups_profile gp', 'gp.group_id = g.id', 'left')
             ->where('g.id', $id)
             ->get()
@@ -112,7 +112,7 @@ class GroupModel extends Model
 
     public function addMember(int $groupId, int $userId): bool
     {
-        if ($this->findWithProfile($groupId) === null || $this->isMember($groupId, $userId)) {
+        if ($this->isMember($groupId, $userId)) {
             return false;
         }
 
@@ -121,5 +121,4 @@ class GroupModel extends Model
             'user_id'  => $userId,
         ]) !== false;
     }
-
 }

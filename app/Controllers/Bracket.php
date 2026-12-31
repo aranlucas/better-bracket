@@ -38,7 +38,6 @@ class Bracket extends BaseController
         $teams = $bracket->bracketTeams();
 
         return view('bracket/index', [
-            'title'  => 'Make your picks',
             'groups' => $groupModel->forUser($userId),
             'teams'  => array_column($teams, null, 'id'),
             'saved' => $bracket->savedSelections($userId),
