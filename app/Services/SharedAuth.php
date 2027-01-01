@@ -9,7 +9,7 @@ use JakubOnderka\OpenIDConnectClient;
 
 class SharedAuth extends OpenIDConnectClient
 {
-    private const ISSUER = 'https://auth.aranlucas.workers.dev/api/auth';
+    private const ISSUER = 'https://auth.lucasarango.space/api/auth';
 
     public function __construct(string $id, string $secret, string $baseURL)
     {

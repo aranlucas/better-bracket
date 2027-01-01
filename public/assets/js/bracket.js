@@ -156,6 +156,13 @@
       return;
     }
 
+    // Each save replaces the CSRF token, so a second one must wait for the first.
+    const saveButton = event.submitter;
+
+    if (saveButton) {
+      saveButton.disabled = true;
+    }
+
     const submittedGroup = activeGroup;
     const submittedPicks = picks;
     const body = new URLSearchParams();
@@ -174,13 +181,13 @@
       body: body,
     })
       .then(async function (response) {
-        const data = await response.json().catch(function (error) {
-          if (response.status !== 403) {
-            throw error;
-          }
+        let data = {};
 
-          return {};
-        });
+        try {
+          data = await response.json();
+        } catch {
+          // Gateway and session errors can return HTML instead of JSON.
+        }
 
         if (response.status === 403 && !data.error) {
           throw new Error(
@@ -235,6 +242,16 @@
       .catch(function (error) {
         if (status && (activeGroup === submittedGroup || form.hidden)) {
           status.textContent = error.message;
+        }
+      })
+      .finally(function () {
+        if (saveButton) {
+          saveButton.disabled = false;
+
+          // Disabling a focused button drops keyboard focus. The player may have scrolled since.
+          if (document.activeElement === document.body) {
+            saveButton.focus({ preventScroll: true });
+          }
         }
       });
   });

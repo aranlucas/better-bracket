@@ -30,7 +30,7 @@ final class SharedAuthTest extends TestCase
     public function testTokenEndpointRequiresBasicAndRejectsBodyCredentials(): void
     {
         $client = new FakeAuth('fixture', 'secret', 'https://better-bracket.localhost/');
-        $url = 'https://auth.aranlucas.workers.dev/api/auth/oauth2/token';
+        $url = 'https://auth.lucasarango.space/api/auth/oauth2/token';
         $body = ['code_verifier' => 'fixture'];
         $basic = ['Authorization: Basic ' . base64_encode('fixture:secret')];
         foreach ([[$body, []], [$body + ['client_id' => 'fixture', 'client_secret' => 'secret'], []],
