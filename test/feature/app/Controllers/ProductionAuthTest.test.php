@@ -17,7 +17,7 @@ final class ProductionAuthTest extends TestCase
     public function testSignInAlwaysUsesTheRealProviderAndSecureCookies(string $environment): void
     {
         $headers = $this->signIn($environment);
-        self::assertMatchesRegularExpression('#^Location: https://auth\.aranlucas\.workers\.dev/api/auth/oauth2/authorize\?#mi', $headers);
+        self::assertMatchesRegularExpression('#^Location: https://auth\.lucasarango\.space/api/auth/oauth2/authorize\?#mi', $headers);
         self::assertMatchesRegularExpression('/^Set-Cookie: .*; secure/mi', $headers);
     }
 

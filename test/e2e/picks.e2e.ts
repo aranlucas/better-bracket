@@ -90,6 +90,35 @@ test("sign in, create a group, save and correct picks, then sign out and in", as
   await save(200);
   await expect(screen.getByRole("status")).toHaveText("Picks saved.");
 
+  // A double press must not send a second save, which the rotated CSRF token would refuse.
+  await browser.locator('[data-slot="1-1-2-1"]').tap();
+
+  const statuses = await browser.evaluate(async () => {
+    const send = window.fetch;
+    const sent: Promise<Response>[] = [];
+
+    window.fetch = (...request) => {
+      const response = send(...request);
+      sent.push(response);
+
+      return response;
+    };
+
+    const button = document.querySelector<HTMLButtonElement>("#bracket-form button");
+    button?.focus();
+    button?.click();
+    button?.click();
+    const responses = await Promise.all(sent);
+    window.fetch = send;
+
+    return responses.map((response) => response.status);
+  });
+
+  expect(statuses).toEqual([200]);
+  await expect(screen.getByRole("status")).toHaveText("Picks saved.");
+  await expect(screen.getByRole("button", "Save picks")).toBeFocused();
+  expect(await savedTeams()).toBe("8\n16");
+
   await screen.getByRole("button", "Sign out").tap();
   await expect(browser).toHaveURL("/login");
   await screen.getByRole("link", "Sign in with Sidequest").tap();

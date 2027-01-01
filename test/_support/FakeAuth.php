@@ -55,10 +55,10 @@ final class FakeAuth extends SharedAuth
 
     public function fetchURL(string $url, $postBody = null, array $headers = []): CurlResponse
     {
-        if ($url === 'https://auth.aranlucas.workers.dev/api/auth/jwks') {
+        if ($url === 'https://auth.lucasarango.space/api/auth/jwks') {
             return new CurlResponse(json_encode($this->keys, JSON_THROW_ON_ERROR));
         }
-        if ($url === 'https://auth.aranlucas.workers.dev/api/auth/oauth2/userinfo?schema=openid') {
+        if ($url === 'https://auth.lucasarango.space/api/auth/oauth2/userinfo?schema=openid') {
             $this->requestedProfile = true;
             if ($postBody !== null || ! in_array('Authorization: Bearer opaque', $headers, true)) {
                 return new CurlResponse('{"error":"invalid_token"}', 401);
@@ -70,7 +70,7 @@ final class FakeAuth extends SharedAuth
 
             return new CurlResponse(json_encode($profile, JSON_THROW_ON_ERROR));
         }
-        if ($url !== 'https://auth.aranlucas.workers.dev/api/auth/oauth2/token' || empty($postBody['code_verifier'])) {
+        if ($url !== 'https://auth.lucasarango.space/api/auth/oauth2/token' || empty($postBody['code_verifier'])) {
             throw new \LogicException('Unexpected provider request');
         }
         if (! in_array('Authorization: Basic ' . base64_encode('fixture:secret'), $headers, true)
@@ -80,7 +80,7 @@ final class FakeAuth extends SharedAuth
         $claims = [
             'auth_time' => time(), 'acr' => '0',
             'at_hash' => rtrim(strtr(base64_encode(substr(hash('sha256', 'opaque', true), 0, 16)), '+/', '-_'), '='),
-            'iss' => 'https://auth.aranlucas.workers.dev/api/auth', 'aud' => 'fixture',
+            'iss' => 'https://auth.lucasarango.space/api/auth', 'aud' => 'fixture',
             'exp' => time() + 60, 'iat' => time(), 'sub' => 'player', 'nonce' => $_SESSION[self::NONCE],
         ];
         if (isset($claims[$this->fault])) {

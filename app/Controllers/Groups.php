@@ -49,7 +49,8 @@ class Groups extends BaseController
         $data = [];
         foreach (['name', 'description', 'caption'] as $field) {
             $value = $this->request->getPost($field) ?? '';
-            $data[$field] = is_string($value) ? trim($value) : $value;
+            // Browsers submit line breaks as CRLF but count each one as a single character.
+            $data[$field] = is_string($value) ? trim(str_replace("\r\n", "\n", $value)) : $value;
         }
 
         $textErrors = ['is_string' => 'The {field} field must be text.'];
@@ -131,7 +132,9 @@ class Groups extends BaseController
         }
 
         if (! $groupModel->addMember($id, $target)) {
-            session()->setFlashdata('error', 'We could not add that member right now.');
+            session()->setFlashdata('error', $groupModel->isMember($id, $target)
+                ? 'That player is already in this group.'
+                : 'We could not add that member right now.');
 
             return redirect()->to('/groups/' . $id);
         }

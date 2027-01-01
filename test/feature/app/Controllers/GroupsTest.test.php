@@ -79,6 +79,26 @@ final class GroupsTest extends CIUnitTestCase
             ->assertRedirectTo('/groups/2');
     }
 
+    public function testAMultilineDescriptionMayUseTheWholeLimit(): void
+    {
+        // Browsers count a line break as one character but submit it as two.
+        $description = "Rules\n" . str_repeat('a', 1994);
+        $this->withSession(['auth_sub' => 'one'])->post('/groups', [
+            csrf_token() => csrf_hash(), 'name' => 'Office', 'description' => str_replace("\n", "\r\n", $description),
+        ])->assertRedirectTo('/groups/2');
+
+        self::assertSame($description, $this->db->table('groups_profile')->where('group_id', 2)->get()->getRow()->description);
+    }
+
+    public function testAddingAnExistingMemberSaysTheyAreAlreadyInTheGroup(): void
+    {
+        $this->withSession(['auth_sub' => 'one'])->post('/groups/1/members', [csrf_token() => csrf_hash(), 'member_id' => '1'])
+            ->assertRedirectTo('/groups/1');
+
+        self::assertSame('That player is already in this group.', session()->getFlashdata('error'));
+        self::assertSame(1, $this->db->table('user_groups')->countAllResults());
+    }
+
     public function testAMemberInitialKeepsItsAccent(): void
     {
         $this->withSession(['auth_sub' => 'one'])->get('/groups/1')->assertSee('É', 'span.avatar');

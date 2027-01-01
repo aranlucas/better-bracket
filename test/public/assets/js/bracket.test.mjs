@@ -403,6 +403,16 @@ test("an expired tab gets reload guidance while membership errors stay specific"
   assert.equal(removed.status.textContent, "Membership required.");
 });
 
+test("a gateway error page is reported as a failed save, not a JSON parsing error", async () => {
+  const page = browser({ ok: false, status: 502, html: true });
+  page.click("1-1-1-2");
+  page.submit();
+  await setImmediate();
+
+  assert.equal(page.status.textContent, "Picks could not be saved.");
+  assert.equal(page.button("1-1-1-2").ariaPressed, "true");
+});
+
 test("a tournament lock still applies after switching groups during a save", async () => {
   const page = browser({
     ok: false,
