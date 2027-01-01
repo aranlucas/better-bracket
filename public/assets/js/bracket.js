@@ -248,9 +248,9 @@
         if (saveButton) {
           saveButton.disabled = false;
 
-          // Disabling a focused button drops keyboard focus.
+          // Disabling a focused button drops keyboard focus. The player may have scrolled since.
           if (document.activeElement === document.body) {
-            saveButton.focus();
+            saveButton.focus({ preventScroll: true });
           }
         }
       });
